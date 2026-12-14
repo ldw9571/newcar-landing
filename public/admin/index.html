@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>관리자 | 신차렌트 홈페이지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin/admin.css">
+<script src="/js/config.js"></script>
+<script type="module" src="/admin/admin.js"></script>
+</head>
+<body>
+
+<section class="login hidden" id="loginView">
+  <form id="loginForm">
+    <h1>관리자 로그인</h1>
+    <p class="muted" style="margin:0;font-size:14px">홈페이지 관리자만 들어올 수 있어요.</p>
+    <label class="fld">이메일<input name="email" type="email" autocomplete="username" required></label>
+    <label class="fld">비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn btn-primary" type="submit">로그인</button>
+    <p class="muted" id="loginMsg" role="status" style="margin:0;font-size:13px"></p>
+  </form>
+</section>
+
+<div class="app hidden" id="appView">
+  <nav class="side" aria-label="관리자 메뉴">
+    <p class="brand"><span data-brand>차찾남</span> 관리자<small>신차렌트 홈페이지</small></p>
+    <button type="button" data-view="cars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.5-4h5L16 11"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>차량 관리</button>
+    <button type="button" data-view="leads"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>상담 목록<span class="cnt hidden" id="todayCnt"></span></button>
+    <button type="button" data-view="sms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>문자 설정</button>
+    <button type="button" data-view="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>사이트 디자인</button>
+    <span class="spacer"></span>
+    <p class="who" id="who"></p>
+    <button type="button" id="openSite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>홈페이지 보기</button>
+    <button type="button" id="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 16l-4-4 4-4M6 12h10"/></svg>로그아웃</button>
+  </nav>
+
+  <main class="main">
+    <p class="demo hidden" id="demoNote">미리보기 모드입니다. config.js에 Supabase 정보를 넣기 전이라 예시 데이터로 보여주고, 저장해도 새로고침하면 사라집니다.</p>
+
+    <!-- 차량 관리 -->
+    <section data-section="cars">
+      <div class="head"><div><h1>차량 관리</h1><p>여기서 등록한 차량이 홈페이지 "특판 차량"에 바로 나옵니다.</p></div><button class="btn btn-accent" type="button" id="newCar">＋ 차량 등록</button></div>
+      <div class="cars-layout">
+        <div class="panel tbl-wrap">
+          <table><thead><tr><th>순서</th><th>사진</th><th>차량</th><th>분류</th><th>월 납입금</th><th>표시</th><th>노출</th><th></th></tr></thead><tbody id="carRows"></tbody></table>
+        </div>
+        <form class="panel editor hidden" id="carForm">
+          <h2 id="carFormTitle">차량 등록</h2>
+          <div class="grid2">
+            <label class="fld">브랜드<input name="brand" placeholder="KIA" maxlength="20"></label>
+            <label class="fld">차량명 *<input name="name" required placeholder="쏘렌토 하이브리드" maxlength="40"></label>
+          </div>
+          <label class="fld">세부 트림<input name="trim" placeholder="1.6T 노블레스" maxlength="60"></label>
+          <div class="grid2">
+            <label class="fld">분류<select name="category"><option>국산</option><option>수입</option><option>전기</option></select></label>
+            <label class="fld">월 납입금 (원) *<input name="monthly_price" required inputmode="numeric" placeholder="450000"></label>
+            <label class="fld">계약 기간<input name="term_text" placeholder="60개월" maxlength="20"></label>
+            <label class="fld">연 주행거리<input name="mileage_text" placeholder="연 2만km" maxlength="20"></label>
+          </div>
+          <label class="fld">선수금 조건 <small>카드에 작게 표시돼요</small><input name="deposit_text" placeholder="선수금 10%" maxlength="30"></label>
+          <div class="grid2">
+            <label class="fld">표시 배지<input name="badge" list="badges" placeholder="특판" maxlength="10"><datalist id="badges"><option value="특판"><option value="즉시출고"><option value="전기차"><option value="인기"></datalist></label>
+            <label class="fld">사진 없을 때 그림<select name="body_type"><option value="suv">SUV</option><option value="sedan">세단</option></select></label>
+          </div>
+          <div class="fld">사진
+            <div class="drop"><img id="carImgPreview" alt="" class="hidden"><span><input type="file" id="carImg" accept="image/jpeg,image/png,image/webp"><br><small>가로로 긴 사진 추천 · 5MB 이하</small></span></div>
+          </div>
+          <label class="chk"><input type="checkbox" name="featured">첫 화면 대표 차량으로 쓰기</label>
+          <label class="chk"><input type="checkbox" name="visible" checked>홈페이지에 노출</label>
+          <div style="display:flex;gap:8px;margin-top:4px"><button class="btn btn-primary" type="submit" style="flex:1">저장하기</button><button class="btn" type="button" id="cancelCar">취소</button></div>
+          <p class="muted" style="margin:0;font-size:12px;text-align:center">저장하면 홈페이지에 바로 반영됩니다</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- 상담 목록 -->
+    <section data-section="leads" class="hidden">
+      <div class="head"><div><h1>상담 목록</h1><p>홈페이지로 들어온 신청이 모두 쌓입니다. 문자가 안 간 신청도 여기엔 남아요.</p></div><button class="btn" type="button" id="csv">엑셀(CSV)로 받기</button></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="filters" id="leadFilters">
+        <button class="btn btn-sm" type="button" data-range="all" aria-pressed="true">전체</button>
+        <button class="btn btn-sm" type="button" data-range="today" aria-pressed="false">오늘</button>
+        <button class="btn btn-sm" type="button" data-range="week" aria-pressed="false">최근 7일</button>
+        <button class="btn btn-sm" type="button" data-range="month" aria-pressed="false">이번 달</button>
+      </div>
+      <div class="panel tbl-wrap"><table><thead><tr><th>신청 시각</th><th>이름</th><th>연락처</th><th>구분</th><th>희망 차종</th><th>문의 내용</th><th>문자 알림</th></tr></thead><tbody id="leadRows"></tbody></table></div>
+    </section>
+
+    <!-- 문자 설정 -->
+    <section data-section="sms" class="hidden">
+      <div class="head"><div><h1>문자 설정</h1><p>상담 신청이 들어오면 아래 번호로 문자가 갑니다.</p></div></div>
+      <form id="smsForm" class="cols">
+        <div>
+          <div class="panel pad" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+            <div><p style="margin:0;font-weight:700">문자 알림</p><p class="muted" style="margin:2px 0 0;font-size:13px">끄면 신청은 상담 목록에만 저장됩니다</p></div>
+            <button class="sw" type="button" role="switch" aria-checked="true" aria-label="문자 알림" id="smsOn"></button>
+          </div>
+          <div class="panel pad">
+            <p style="margin:0;font-weight:700">받는 번호</p><p class="muted" style="margin:2px 0 12px;font-size:13px">여러 명 등록하면 모두에게 갑니다 (번호마다 문자 1건씩 비용)</p>
+            <div id="rcpts"></div>
+            <button class="btn btn-sm" type="button" id="addRcpt">＋ 번호 추가</button>
+          </div>
+          <div class="panel pad">
+            <p style="margin:0;font-weight:700">문자 형식</p><p class="muted" style="margin:2px 0 12px;font-size:13px">짧게 받고 자세한 내용은 상담 목록에서 보는 걸 추천해요</p>
+            <div class="fmt">
+              <label><input type="radio" name="sms_format" value="short"><b>짧게 (SMS)</b><br><small class="muted">건당 약 18원 + 부가세</small><code>[상담] 김민수 010-1234-5678 KIA 쏘렌토</code></label>
+              <label><input type="radio" name="sms_format" value="long"><b>자세히 (LMS)</b><br><small class="muted">건당 약 45원 + 부가세</small><code>[상담신청]
+이름: 김민수 / 연락처 / 구분 / 차종 / 문의</code></label>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel pad">
+            <p style="margin:0;font-weight:700">악용 방지</p><p class="muted" style="margin:2px 0 6px;font-size:13px">장난 신청으로 문자 비용이 나가는 걸 막습니다</p>
+            <div class="line"><div><p class="t">같은 연락처 재발송 제한</p><p class="d">이 시간 안에 같은 번호가 또 신청하면 문자 생략 (0 = 제한 없음)</p></div><label class="num"><input name="dedupe_hours" type="number" min="0" max="720" aria-label="재발송 제한 시간">시간</label></div>
+            <div class="line"><div><p class="t">같은 접속 주소(IP) 신청 제한</p><p class="d">1시간에 이 건수를 넘으면 신청 자체를 받지 않음</p></div><label class="num">1시간에<input name="ip_per_hour" type="number" min="1" max="100" aria-label="시간당 신청 수">건</label></div>
+            <div class="line"><div><p class="t">하루 문자 알림 상한</p><p class="d">넘으면 문자는 멈추고 상담 목록에만 저장 (신청 1건 기준)</p></div><label class="num"><input name="daily_cap" type="number" min="0" max="1000" aria-label="하루 문자 상한">건</label></div>
+          </div>
+          <div class="panel pad">
+            <p style="margin:0;font-weight:700">오늘 현황</p><p class="muted" style="margin:2px 0 12px;font-size:13px">한국 시간 0시 기준</p>
+            <div class="stats"><div><small>문자 보낸 신청</small><b id="stSent">-</b></div><div><small>생략·차단</small><b id="stSkip">-</b></div><div><small>발송 실패</small><b id="stFail">-</b></div></div>
+            <div class="bar"><i id="stBar" style="width:0"></i></div><p class="muted" id="stCap" style="margin:6px 0 0;font-size:12px"></p>
+          </div>
+          <button class="btn btn-primary" type="submit" style="align-self:flex-end;min-width:140px">설정 저장</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 사이트 디자인 -->
+    <section data-section="theme" class="hidden">
+      <div class="head"><div><h1>사이트 디자인</h1><p>홈페이지 전체 색을 고릅니다. 저장하면 고객 화면에 바로 적용돼요.</p></div><p style="margin:0;font-size:14px">현재 적용 중: <b id="themeNow">-</b></p></div>
+      <div class="themes" role="radiogroup" aria-label="홈페이지 테마">
+        <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-opt="dark">
+          <div class="prev dark" aria-hidden="true"><div class="h">차찾남<i></i></div><div class="b"><p>특판 신차를<br>합리적인 월 납입금으로</p><i></i><svg class="car" viewBox="0 70 860 200" aria-hidden="true"><path d="M78 232 L72 150 C72 120 84 98 110 94 L540 90 C566 90 584 98 600 112 L664 152 L748 164 C774 168 790 184 790 204 L790 226 C790 234 784 238 774 238 L90 238 C82 238 78 236 78 232 Z"/><path fill="#262C36" d="M110 104 L250 104 L250 150 L96 150 Z M264 104 L420 104 L420 150 L264 150 Z M434 104 L540 102 L626 150 L434 150 Z"/><circle cx="206" cy="236" r="46" fill="#17181C"/><circle cx="640" cy="236" r="46" fill="#17181C"/><circle cx="206" cy="236" r="28" fill="#9AA0AA"/><circle cx="640" cy="236" r="28" fill="#9AA0AA"/></svg></div></div>
+          <div class="radio"><div><b>블랙</b><br><span>DARK PREMIUM · 어두운 배경 + 골드 포인트</span></div></div>
+        </button>
+        <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-opt="bright">
+          <div class="prev bright" aria-hidden="true"><div class="h">차찾남<i></i></div><div class="b"><p>특판 신차를<br>합리적인 월 납입금으로</p><i></i><svg class="car" viewBox="0 70 860 200" aria-hidden="true"><path d="M78 232 L72 150 C72 120 84 98 110 94 L540 90 C566 90 584 98 600 112 L664 152 L748 164 C774 168 790 184 790 204 L790 226 C790 234 784 238 774 238 L90 238 C82 238 78 236 78 232 Z"/><path fill="#262C36" d="M110 104 L250 104 L250 150 L96 150 Z M264 104 L420 104 L420 150 L264 150 Z M434 104 L540 102 L626 150 L434 150 Z"/><circle cx="206" cy="236" r="46" fill="#17181C"/><circle cx="640" cy="236" r="46" fill="#17181C"/><circle cx="206" cy="236" r="28" fill="#9AA0AA"/><circle cx="640" cy="236" r="28" fill="#9AA0AA"/></svg></div></div>
+          <div class="radio"><div><b>화이트</b><br><span>BRIGHT PREMIUM · 밝은 배경 + 블루 포인트</span></div></div>
+        </button>
+      </div>
+      <div class="panel pad" style="margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+        <p id="themeStatus" style="margin:0;flex:1 1 300px;font-size:14px"></p>
+        <a class="btn" id="themePreview" href="/" target="_blank" rel="noopener">고객 화면 미리보기</a>
+        <button class="btn btn-primary" type="button" id="themeSave">저장하기</button>
+      </div>
+      <p class="muted" style="margin:12px 4px 0;font-size:13px">차량 사진은 그대로이고 배경·글자·버튼 색만 바뀝니다. 블랙에는 어두운 색 차량 사진이, 화이트에는 밝은 색 차량 사진이 잘 어울려요.</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

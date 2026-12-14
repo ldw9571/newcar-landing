@@ -1,0 +1,65 @@
+// 실제 Supabase(REST)와 솔라피 연결
+import { createHmac, randomBytes } from 'node:crypto';
+
+export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
+  const base = url.replace(/\/$/, '') + '/rest/v1/';
+  const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' };
+  const q = encodeURIComponent;
+
+  async function req(path, init = {}) {
+    const r = await fetchImpl(base + path, { ...init, headers: { ...headers, ...(init.headers || {}) } });
+    if (!r.ok) throw new Error(`DB ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return r;
+  }
+  async function count(filter) {
+    const r = await req(`leads?select=id&${filter}&limit=1`, { headers: { Prefer: 'count=exact' } });
+    const range = r.headers.get('content-range') || '*/0';
+    return Number(range.split('/')[1]) || 0;
+  }
+  return {
+    async getSettings() {
+      const r = await req('settings?id=eq.1&select=*');
+      const [row] = await r.json();
+      return row || { sms_enabled: false, sms_recipients: [], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30 };
+    },
+    async getCarName(id) {
+      const r = await req(`cars?id=eq.${q(id)}&select=brand,name`);
+      const [row] = await r.json();
+      return row ? `${row.brand ? row.brand + ' ' : ''}${row.name}` : null;
+    },
+    countByIp: (hash, since) => count(`ip_hash=eq.${q(hash)}&created_at=gte.${q(since)}`),
+    countSentByPhone: (phone, since) => count(`phone=eq.${q(phone)}&sms_status=eq.sent&created_at=gte.${q(since)}`),
+    countSentSince: (since) => count(`sms_status=eq.sent&created_at=gte.${q(since)}`),
+    async insertLead(row) {
+      const r = await req('leads', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
+      const [out] = await r.json();
+      return out;
+    },
+    async updateLead(id, patch) {
+      await req(`leads?id=eq.${q(id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+    }
+  };
+}
+
+// 솔라피 인증 헤더: HMAC-SHA256(date + salt, apiSecret)
+export function solapiAuth(apiKey, apiSecret, date = new Date().toISOString(), salt = randomBytes(16).toString('hex')) {
+  const signature = createHmac('sha256', apiSecret).update(date + salt).digest('hex');
+  return `HMAC-SHA256 apiKey=${apiKey}, date=${date}, salt=${salt}, signature=${signature}`;
+}
+
+export function solapiSender({ apiKey, apiSecret, from }, fetchImpl = fetch) {
+  return async ({ recipients, text }) => {
+    if (!apiKey || !apiSecret || !from) return { ok: false, error: '솔라피 설정(키/발신번호)이 비어 있음' };
+    const messages = recipients.map((to) => ({ to, from: from.replace(/[^0-9]/g, ''), text, ...(text.includes('\n') ? { subject: '상담 신청' } : {}) }));
+    const r = await fetchImpl('https://api.solapi.com/messages/v4/send-many/detail', {
+      method: 'POST',
+      headers: { Authorization: solapiAuth(apiKey, apiSecret), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages })
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: `${r.status} ${body.errorCode || ''} ${body.errorMessage || ''}`.trim() };
+    const failed = Array.isArray(body.failedMessageList) ? body.failedMessageList : [];
+    if (failed.length >= messages.length) return { ok: false, error: failed.map((f) => `${f.to}: ${f.statusMessage || f.statusCode}`).join(', ') };
+    return { ok: true };
+  };
+}

@@ -1,0 +1,12 @@
+{
+  "name": "chachatnam-newcar-site",
+  "private": true,
+  "type": "module",
+  "description": "신차 장기렌트 랜딩페이지 + 관리자 + 문자 알림",
+  "scripts": {
+    "test": "node --test tests/lead.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

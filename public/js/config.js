@@ -1,0 +1,23 @@
+// 사이트 설정 — Supabase 프로젝트를 만든 뒤 아래 두 값을 채워 넣으세요.
+// (anon key는 공개용 키라 페이지에 들어가도 괜찮습니다. service_role 키는 절대 여기에 넣지 마세요.)
+// 비워 두면 예시 차량으로 화면만 보여주는 "미리보기 모드"로 동작합니다.
+window.SITE_CONFIG = {
+  supabaseUrl: '',
+  supabaseAnonKey: '',
+
+  brand: '차찾남',
+  brandSub: 'NEW CAR LEASE',
+  phone: '0000-0000',
+  company: {
+    name: '[상호]',
+    ceo: '[대표자]',
+    bizNo: '[000-00-00000]',
+    address: '[사업장 주소]',
+    hours: '평일 09:00~18:00'
+  },
+  videos: {
+    shorts: 't0Nz3regnoE',
+    live: 'WipGGQcNIBs',
+    liveTitle: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!'
+  }
+};

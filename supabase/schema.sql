@@ -1,0 +1,131 @@
+-- 신차렌트 홈페이지 DB 구조 (Supabase SQL Editor에 통째로 붙여넣고 Run)
+-- 여러 번 실행해도 안전하게 작성됨
+
+-- 1) 관리자 목록 ------------------------------------------------------------
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  memo text,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+
+-- 2) 차량 ------------------------------------------------------------------
+create table if not exists public.cars (
+  id uuid primary key default gen_random_uuid(),
+  brand text not null default '',
+  name text not null,
+  trim text not null default '',
+  category text not null default '국산' check (category in ('국산', '수입', '전기')),
+  monthly_price integer not null check (monthly_price >= 0),
+  term_text text not null default '60개월',
+  deposit_text text not null default '선수금 10%',
+  mileage_text text not null default '연 2만km',
+  badge text not null default '특판',
+  body_type text not null default 'suv' check (body_type in ('suv', 'sedan')),
+  image_url text,
+  featured boolean not null default false,
+  visible boolean not null default true,
+  sort integer not null default 100,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 3) 상담 신청 --------------------------------------------------------------
+create table if not exists public.leads (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  name text not null,
+  phone text not null,
+  customer_type text not null default '개인',
+  car_id uuid references public.cars(id) on delete set null,
+  car_name text not null default '상담 후 결정',
+  memo text not null default '',
+  ip_hash text not null default '',
+  -- sent | skipped_dup | skipped_cap | blocked_ip | disabled | failed
+  sms_status text not null default 'failed',
+  sms_error text,
+  -- 2차: new | consulting | contracted | delivered | canceled
+  status text not null default 'new',
+  assignee text,
+  note text
+);
+create index if not exists leads_created_idx on public.leads (created_at desc);
+create index if not exists leads_phone_idx on public.leads (phone, created_at desc);
+create index if not exists leads_ip_idx on public.leads (ip_hash, created_at desc);
+
+-- 4) 사이트 설정 (한 줄만 사용) ------------------------------------------------
+create table if not exists public.settings (
+  id integer primary key default 1 check (id = 1),
+  theme text not null default 'dark' check (theme in ('dark', 'bright')),
+  sms_enabled boolean not null default true,
+  sms_recipients text[] not null default '{}',
+  sms_format text not null default 'short' check (sms_format in ('short', 'long')),
+  dedupe_hours integer not null default 24 check (dedupe_hours between 0 and 720),
+  ip_per_hour integer not null default 3 check (ip_per_hour between 1 and 100),
+  daily_cap integer not null default 30 check (daily_cap between 0 and 1000),
+  updated_at timestamptz not null default now()
+);
+insert into public.settings (id) values (1) on conflict (id) do nothing;
+
+-- 고객 화면이 읽는 공개 정보(테마만). 문자 받는 번호 등은 노출하지 않음
+create or replace view public.site_public as select theme from public.settings where id = 1;
+grant select on public.site_public to anon, authenticated;
+
+-- 5) 보안 규칙(RLS) ---------------------------------------------------------
+alter table public.admins enable row level security;
+alter table public.cars enable row level security;
+alter table public.leads enable row level security;
+alter table public.settings enable row level security;
+
+drop policy if exists "admins: self read" on public.admins;
+create policy "admins: self read" on public.admins for select to authenticated using (user_id = auth.uid());
+
+drop policy if exists "cars: public read visible" on public.cars;
+create policy "cars: public read visible" on public.cars for select to anon, authenticated using (visible or public.is_admin());
+drop policy if exists "cars: admin write" on public.cars;
+create policy "cars: admin write" on public.cars for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- 상담 신청은 서버 함수(service role)만 넣음. 고객 브라우저는 직접 못 넣고 못 읽음
+drop policy if exists "leads: admin read" on public.leads;
+create policy "leads: admin read" on public.leads for select to authenticated using (public.is_admin());
+drop policy if exists "leads: admin update" on public.leads;
+create policy "leads: admin update" on public.leads for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "leads: admin delete" on public.leads;
+create policy "leads: admin delete" on public.leads for delete to authenticated using (public.is_admin());
+
+drop policy if exists "settings: admin read" on public.settings;
+create policy "settings: admin read" on public.settings for select to authenticated using (public.is_admin());
+drop policy if exists "settings: admin update" on public.settings;
+create policy "settings: admin update" on public.settings for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- 6) 차량 사진 저장소 ---------------------------------------------------------
+insert into storage.buckets (id, name, public) values ('car-images', 'car-images', true)
+on conflict (id) do nothing;
+
+drop policy if exists "car-images: admin upload" on storage.objects;
+create policy "car-images: admin upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'car-images' and public.is_admin());
+drop policy if exists "car-images: admin update" on storage.objects;
+create policy "car-images: admin update" on storage.objects for update to authenticated
+  using (bucket_id = 'car-images' and public.is_admin());
+drop policy if exists "car-images: admin delete" on storage.objects;
+create policy "car-images: admin delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'car-images' and public.is_admin());
+
+-- 7) 예시 차량 (원하면 실행 후 관리자 화면에서 수정·삭제) ----------------------------
+insert into public.cars (brand, name, trim, category, monthly_price, deposit_text, badge, body_type, featured, sort)
+select * from (values
+  ('KIA', '쏘렌토 하이브리드', '1.6T 노블레스', '국산', 450000, '선수금 10%', '즉시출고', 'suv', true, 10),
+  ('TESLA', '모델Y', 'RWD · 전기 · 5인승', '전기', 500000, '선수금 10%', '특판', 'suv', false, 20),
+  ('BMW', '520i M 스포츠', '가솔린 · 2.0', '수입', 790000, '선수금 20%', '특판', 'sedan', false, 30)
+) as v(brand, name, trim, category, monthly_price, deposit_text, badge, body_type, featured, sort)
+where not exists (select 1 from public.cars);
+
+-- 8) 관리자 등록 방법 --------------------------------------------------------
+-- Authentication > Users 에서 관리자 계정(이메일/비밀번호)을 만든 뒤 아래 실행:
+-- insert into public.admins (user_id, memo)
+--   select id, '호정' from auth.users where email = '관리자이메일@example.com';

@@ -29,10 +29,12 @@
     <p class="brand"><span data-brand>중앙센터</span> 관리자<small>신차렌트 홈페이지</small></p>
     <button type="button" data-view="cars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.5-4h5L16 11"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>차량 관리</button>
     <button type="button" data-view="leads"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>상담 목록<span class="cnt hidden" id="todayCnt"></span></button>
-    <button type="button" data-view="sms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>문자 설정</button>
-    <button type="button" data-view="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>사이트 디자인</button>
+    <button type="button" data-view="sms" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>문자 설정</button>
+    <button type="button" data-view="theme" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>사이트 디자인</button>
+    <button type="button" data-view="info" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>사이트 정보</button>
+    <button type="button" data-view="team" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11h5M18.5 8.5v5"/></svg>관리자 계정</button>
     <span class="spacer"></span>
-    <p class="who" id="who"></p>
+    <p class="who"><span id="who"></span><br><b id="roleName" style="font-size:12px"></b></p>
     <button type="button" id="openSite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>홈페이지 보기</button>
     <button type="button" id="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 16l-4-4 4-4M6 12h10"/></svg>로그아웃</button>
   </nav>
@@ -195,6 +197,47 @@
           </div>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><a class="btn" href="/#tv" target="_blank" rel="noopener">홈페이지에서 보기</a><button class="btn btn-primary" type="submit">영상 저장</button></div>
+      </form>
+    </section>
+    <!-- 사이트 정보 (개발자 전용) -->
+    <section data-section="info" class="hidden">
+      <div class="head"><div><h1>사이트 정보</h1><p>로고 글자, 대표번호, 맨 아래 사업자 정보를 바꿉니다. 저장하면 홈페이지에 바로 반영돼요. (개발자 전용)</p></div></div>
+      <form id="infoForm" class="panel pad" style="display:flex;flex-direction:column;gap:14px;max-width:760px">
+        <p style="margin:0;font-weight:700">로고 · 강조 문구</p>
+        <div class="grid2">
+          <label class="fld">로고 앞 글자 <small>예: SK렌터카 (비우면 "×"와 함께 숨김)</small><input name="brand_partner" maxlength="20"></label>
+          <label class="fld">로고 이름<input name="brand" maxlength="20" required></label>
+        </div>
+        <label class="fld">강조 배지 <small>배너·견적 신청·로고 아래에 표시 (비우면 숨김)</small><input name="dealer_badge" maxlength="30"></label>
+        <p style="margin:8px 0 0;font-weight:700">연락처 · 사업자 정보 <small class="muted" style="font-weight:400">맨 아래에 표시돼요. 광고를 하려면 꼭 채워 주세요</small></p>
+        <div class="grid2">
+          <label class="fld">대표번호<input name="phone" maxlength="20" placeholder="1588-0000" required></label>
+          <label class="fld">상담 시간<input name="hours" maxlength="40" placeholder="평일 09:00~18:00"></label>
+          <label class="fld">상호<input name="company_name" maxlength="40" placeholder="중앙센터"></label>
+          <label class="fld">대표자<input name="ceo" maxlength="20"></label>
+          <label class="fld">사업자등록번호<input name="biz_no" maxlength="20" placeholder="000-00-00000"></label>
+        </div>
+        <label class="fld">사업장 주소<input name="address" maxlength="100"></label>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><a class="btn" href="/" target="_blank" rel="noopener">홈페이지에서 보기</a><button class="btn btn-primary" type="submit">정보 저장</button></div>
+      </form>
+    </section>
+
+    <!-- 관리자 계정 (개발자 전용) -->
+    <section data-section="team" class="hidden">
+      <div class="head"><div><h1>관리자 계정</h1><p>판매관리자는 <b>차량 관리</b>와 <b>상담 목록</b>만 쓸 수 있어요. 문자·디자인·사이트 정보·계정은 개발자만 바꿀 수 있습니다.</p></div></div>
+      <div class="panel tbl-wrap"><table><thead><tr><th>이메일</th><th>등급</th><th>메모</th><th>등록일</th><th></th></tr></thead><tbody id="teamRows"></tbody></table></div>
+      <form id="teamForm" class="panel pad" style="margin-top:18px;display:flex;flex-direction:column;gap:12px;max-width:760px">
+        <p style="margin:0;font-weight:700">판매관리자 지정</p>
+        <ol class="muted" style="margin:0;padding-left:18px;font-size:13px;line-height:1.7">
+          <li>Supabase → <b>Authentication → Users → Add user → Create new user</b>에서 이메일·비밀번호를 만들고 <b>Auto Confirm User</b>를 켭니다.</li>
+          <li>아래에 그 이메일을 넣고 <b>지정하기</b>를 누르면 그 계정으로 /admin에 로그인할 수 있어요.</li>
+        </ol>
+        <div class="grid2">
+          <label class="fld">이메일<input name="email" type="email" required autocomplete="off" placeholder="sales@example.com"></label>
+          <label class="fld">메모 <small>누구인지</small><input name="memo" maxlength="30" placeholder="호정이형"></label>
+        </div>
+        <label class="fld" style="max-width:260px">등급<select name="role"><option value="sales">판매관리자 (차량·상담)</option><option value="dev">개발자 (전체)</option></select></label>
+        <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" type="submit">지정하기</button></div>
       </form>
     </section>
   </main>

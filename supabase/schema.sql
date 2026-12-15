@@ -4,6 +4,8 @@
 -- 1) 관리자 목록 ------------------------------------------------------------
 create table if not exists public.admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'dev' check (role in ('dev', 'sales')), -- dev: 개발자(전체), sales: 판매관리자(차량·상담)
+  email text,
   memo text,
   created_at timestamptz not null default now()
 );
@@ -11,6 +13,11 @@ create table if not exists public.admins (
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+
+create or replace function public.is_dev()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where user_id = auth.uid() and role = 'dev');
 $$;
 
 -- 2) 차량 ------------------------------------------------------------------
@@ -75,6 +82,15 @@ create table if not exists public.settings (
   video_main_title text not null default '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!',
   video_shorts_id text not null default 't0Nz3regnoE' check (video_shorts_id ~ '^([A-Za-z0-9_-]{11})?$'),
   video_shorts_title text not null default '차찾남 쇼츠',
+  brand text not null default '중앙센터',
+  brand_partner text not null default 'SK렌터카',
+  dealer_badge text not null default 'SK렌터카 정식 대리점',
+  phone text not null default '0000-0000',
+  company_name text not null default '',
+  ceo text not null default '',
+  biz_no text not null default '',
+  address text not null default '',
+  hours text not null default '평일 09:00~18:00',
   video_main_list jsonb not null default '[{"id":"WipGGQcNIBs","title":"[LIVE] 차찾남의 봄맞이 중고차 핫 딜!"}]'::jsonb check (jsonb_typeof(video_main_list) = 'array' and jsonb_array_length(video_main_list) <= 5),
   updated_at timestamptz not null default now()
 );
@@ -83,7 +99,8 @@ insert into public.settings (id) values (1) on conflict (id) do nothing;
 -- 고객 화면이 읽는 공개 정보(테마·실적 숫자). 문자 받는 번호 등은 노출하지 않음
 create or replace view public.site_public as
   select theme, show_stats, stat_quotes, stat_month, stat_total,
-         video_main_id, video_main_title, video_shorts_id, video_shorts_title, video_main_list
+         video_main_id, video_main_title, video_shorts_id, video_shorts_title, video_main_list,
+         brand, brand_partner, dealer_badge, phone, company_name, ceo, biz_no, address, hours
   from public.settings where id = 1;
 grant select on public.site_public to anon, authenticated;
 
@@ -107,12 +124,14 @@ create policy "leads: admin read" on public.leads for select to authenticated us
 drop policy if exists "leads: admin update" on public.leads;
 create policy "leads: admin update" on public.leads for update to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists "leads: admin delete" on public.leads;
-create policy "leads: admin delete" on public.leads for delete to authenticated using (public.is_admin());
+drop policy if exists "leads: dev delete" on public.leads;
+create policy "leads: dev delete" on public.leads for delete to authenticated using (public.is_dev());
 
 drop policy if exists "settings: admin read" on public.settings;
 create policy "settings: admin read" on public.settings for select to authenticated using (public.is_admin());
 drop policy if exists "settings: admin update" on public.settings;
-create policy "settings: admin update" on public.settings for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "settings: dev update" on public.settings;
+create policy "settings: dev update" on public.settings for update to authenticated using (public.is_dev()) with check (public.is_dev());
 
 -- 6) 차량 사진 저장소 ---------------------------------------------------------
 insert into storage.buckets (id, name, public) values ('car-images', 'car-images', true)
@@ -128,6 +147,38 @@ drop policy if exists "car-images: admin delete" on storage.objects;
 create policy "car-images: admin delete" on storage.objects for delete to authenticated
   using (bucket_id = 'car-images' and public.is_admin());
 
+-- 6) 관리자 등급 관리 (개발자만) ---------------------------------------------
+drop policy if exists "admins: dev read all" on public.admins;
+create policy "admins: dev read all" on public.admins for select to authenticated using (public.is_dev());
+
+-- 개발자만: 판매관리자 지정 (계정은 Supabase > Authentication > Users 에서 먼저 만들기)
+create or replace function public.admin_assign(p_email text, p_role text, p_memo text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  if not public.is_dev() then raise exception '개발자만 지정할 수 있어요'; end if;
+  if p_role not in ('dev', 'sales') then raise exception '등급이 올바르지 않아요'; end if;
+  select id into uid from auth.users where lower(email) = lower(trim(p_email));
+  if uid is null then raise exception '그 이메일의 계정이 없어요. Supabase > Authentication > Users에서 먼저 만들어 주세요'; end if;
+  if uid = auth.uid() and p_role <> 'dev' then raise exception '내 계정의 등급은 바꿀 수 없어요'; end if;
+  insert into public.admins (user_id, role, email, memo) values (uid, p_role, lower(trim(p_email)), p_memo)
+  on conflict (user_id) do update set role = excluded.role, email = excluded.email, memo = coalesce(excluded.memo, public.admins.memo);
+end $$;
+
+create or replace function public.admin_remove(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_dev() then raise exception '개발자만 해제할 수 있어요'; end if;
+  if p_user = auth.uid() then raise exception '내 계정은 해제할 수 없어요'; end if;
+  delete from public.admins where user_id = p_user;
+end $$;
+
+revoke all on function public.admin_assign(text, text, text) from public, anon;
+revoke all on function public.admin_remove(uuid) from public, anon;
+grant execute on function public.admin_assign(text, text, text) to authenticated;
+grant execute on function public.admin_remove(uuid) to authenticated;
+
+
 -- 7) 예시 차량 (원하면 실행 후 관리자 화면에서 수정·삭제) ----------------------------
 insert into public.cars (brand, name, trim, category, monthly_price, deposit_text, badge, body_type, featured, sort)
 select * from (values
@@ -139,5 +190,7 @@ where not exists (select 1 from public.cars);
 
 -- 8) 관리자 등록 방법 --------------------------------------------------------
 -- Authentication > Users 에서 관리자 계정(이메일/비밀번호)을 만든 뒤 아래 실행:
--- insert into public.admins (user_id, memo)
---   select id, '호정' from auth.users where email = '관리자이메일@example.com';
+-- 첫 관리자(개발자)는 SQL로 한 번만:
+-- insert into public.admins (user_id, role, email, memo)
+--   select id, 'dev', email, '개발자' from auth.users where email = '개발자이메일@example.com';
+-- 판매관리자는 계정을 만든 뒤 관리자 화면 > 관리자 계정 에서 이메일로 지정합니다.

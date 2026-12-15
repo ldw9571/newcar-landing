@@ -11,10 +11,10 @@ window.SITE_CONFIG = {
   brandSub: 'SK렌터카 정식 대리점',
   phone: '0000-0000',
   company: {
-    name: '[상호] 중앙센터',
-    ceo: '[대표자]',
-    bizNo: '[000-00-00000]',
-    address: '[사업장 주소]',
+    name: '',
+    ceo: '',
+    bizNo: '',
+    address: '',
     hours: '평일 09:00~18:00'
   },
   videos: {

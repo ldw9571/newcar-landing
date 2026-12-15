@@ -129,3 +129,4 @@ tr.off td{color:#8A94A3;background:#FAFBFC}
 .vrow .vnum{font-size:12px;font-weight:700;color:#5B6B85}
 @media (max-width:600px){.vrow{grid-template-columns:1fr auto}.vrow .vthumb{grid-column:1/-1;width:100%}}
 .perms{display:flex;flex-wrap:wrap;gap:6px 12px}.pchk{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:400;white-space:nowrap}.pchk input{width:16px;height:16px}
+.pw-dlg{border:0;border-radius:14px;padding:22px;width:min(380px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.25)}.pw-dlg::backdrop{background:rgba(10,18,40,.45)}.pw-dlg form{display:flex;flex-direction:column;gap:10px}

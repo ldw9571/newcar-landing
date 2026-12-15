@@ -29,6 +29,7 @@ if (live) {
     async session() { return (await sb.auth.getSession()).data.session; },
     async login(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
     async logout() { await sb.auth.signOut(); },
+    async changePassword(pw) { must(await sb.auth.updateUser({ password: pw })); },
     async me(uid) { const r = must(await sb.from('admins').select('*').eq('user_id', uid).maybeSingle()); return r ? { role: r.role || 'dev', perms: r.perms || ['cars', 'leads'] } : null; },
     async team() { return must(await sb.from('admins').select('*').order('created_at')); },
     async assign(email, role, memo, perms) { must(await sb.rpc('admin_assign', { p_email: email, p_role: role, p_memo: memo || null, p_perms: perms })); },
@@ -72,7 +73,7 @@ if (live) {
   };
   api = {
     async session() { return { user: { id: 'demo', email: 'demo@미리보기' } }; },
-    async login() {}, async logout() { location.reload(); },
+    async login() {}, async logout() { location.reload(); }, async changePassword() {},
     async me() { const q = new URLSearchParams(location.search); return q.get('role') === 'sales' ? { role: 'sales', perms: (q.get('perms') || 'cars,leads').split(',') } : { role: 'dev', perms: [] }; },
     async team() { return mem.team; },
     async assign(email, role, memo, perms) { const t = mem.team.find((x) => x.email === email); if (t) Object.assign(t, { role, perms, memo: memo || t.memo }); else mem.team.push({ user_id: crypto.randomUUID(), email, role, memo, perms, created_at: new Date().toISOString() }); },
@@ -135,6 +136,18 @@ $('#loginForm').addEventListener('submit', async (e) => {
   try { await api.login(toLogin(f.get('email')), f.get('password')); location.reload(); }
   catch (err) { $('#loginMsg').textContent = '로그인 실패: 이메일이나 비밀번호를 확인해 주세요.'; }
   finally { btn.disabled = false; }
+});
+const pwDlg = $('#pwDlg'), pwForm = $('#pwForm');
+$('#pwBtn').addEventListener('click', () => { pwForm.reset(); $('#pwMsg').textContent = ''; pwDlg.showModal(); });
+$('#pwCancel').addEventListener('click', () => pwDlg.close());
+pwForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = pwForm.elements.pw.value, pw2 = pwForm.elements.pw2.value;
+  if (pw !== pw2) { $('#pwMsg').textContent = '두 비밀번호가 달라요'; return; }
+  if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) { $('#pwMsg').textContent = '8자 이상, 영문과 숫자를 섞어 주세요'; return; }
+  $('#pwMsg').textContent = '바꾸는 중…';
+  try { await api.changePassword(pw); pwDlg.close(); toast('비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요'); }
+  catch (err) { $('#pwMsg').textContent = '실패: ' + (/same|different/i.test(err.message) ? '지금 비밀번호와 같아요' : err.message); }
 });
 $('#logout').addEventListener('click', async () => { await api.logout(); location.reload(); });
 $('#openSite').addEventListener('click', () => window.open('/', '_blank', 'noopener'));

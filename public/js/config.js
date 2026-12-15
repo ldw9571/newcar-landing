@@ -5,11 +5,13 @@ window.SITE_CONFIG = {
   supabaseUrl: 'https://jiwagcuhhhhsykskquem.supabase.co',
   supabaseAnonKey: 'sb_publishable_aWyXTA3PmwiwmT8JdXrDCA_3d5c8qzE',
 
-  brand: '차찾남',
-  brandSub: 'NEW CAR LEASE',
+  brand: '중앙센터',
+  brandPartner: 'SK렌터카',          // 로고 앞에 "SK렌터카 × 중앙센터"로 표시
+  dealerBadge: 'SK렌터카 정식 대리점', // 배너·견적 신청에 작게 강조
+  brandSub: 'SK렌터카 정식 대리점',
   phone: '0000-0000',
   company: {
-    name: '[상호]',
+    name: '[상호] 중앙센터',
     ceo: '[대표자]',
     bizNo: '[000-00-00000]',
     address: '[사업장 주소]',

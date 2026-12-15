@@ -74,6 +74,9 @@
   function fillStatic() {
     $$('[data-brand]').forEach(function (el) { if (cfg.brand) el.textContent = cfg.brand; });
     $$('[data-brand-sub]').forEach(function (el) { if (cfg.brandSub) el.textContent = cfg.brandSub; });
+    $$('[data-brand-partner]').forEach(function (el) { el.textContent = cfg.brandPartner || ''; el.hidden = !cfg.brandPartner; if (el.nextElementSibling) el.nextElementSibling.hidden = !cfg.brandPartner; });
+    $$('[data-dealer]').forEach(function (el) { if (cfg.dealerBadge) el.textContent = cfg.dealerBadge; else el.closest('.dealer').hidden = true; });
+    $$('[data-operator]').forEach(function (el) { el.textContent = cfg.dealerBadge ? cfg.dealerBadge + ' ' + (cfg.brand || '') + '가 운영하는 사이트입니다.' : ''; });
     $$('[data-phone]').forEach(function (el) { if (cfg.phone) el.textContent = cfg.phone; });
     $$('[data-tel-link]').forEach(function (el) { el.setAttribute('href', 'tel:' + String(cfg.phone || '').replace(/[^0-9+]/g, '')); });
     var co = cfg.company || {};
@@ -89,14 +92,14 @@
     var list = cars.filter(function (x) { return x.featured; }).slice(0, 5);
     if (!list.length && cars[0]) list = [cars[0]];
     if (!list.length) {
-      track.innerHTML = '<div class="bn-slide"><div class="bn-copy"><span class="chip"><i></i>신차 장기렌트</span><p class="nm">원하는 차,<br>월 얼마인지 알려드려요</p><a class="btn btn-pt" href="#apply">무료 견적 받기 →</a></div></div>';
+      track.innerHTML = '<div class="bn-slide"><div class="bn-copy">' + (cfg.dealerBadge ? '<span class="dealer"><i aria-hidden="true">✓</i>' + esc(cfg.dealerBadge) + '</span>' : '') + '<span class="chip"><i></i>신차 장기렌트</span><p class="nm">원하는 차,<br>월 얼마인지 알려드려요</p><a class="btn btn-pt" href="#apply">무료 견적 받기 →</a></div></div>';
       nav.innerHTML = ''; return;
     }
     track.innerHTML = list.map(function (c, i) {
       var tag = c.badge || (c.category === '전기' ? '전기차' : '이번 달 특판');
       return '<div class="bn-slide" role="group" aria-roledescription="slide" aria-label="' + (i + 1) + ' / ' + list.length + '"' + (i ? ' aria-hidden="true"' : '') + '>' +
         '<div class="bn-car">' + carVisual(c) + '</div>' +
-        '<div class="bn-copy"><span class="chip"><i></i>' + esc(tag) + '</span>' +
+        '<div class="bn-copy">' + (cfg.dealerBadge ? '<span class="dealer"><i aria-hidden="true">✓</i>' + esc(cfg.dealerBadge) + '</span>' : '') + '<span class="chip"><i></i>' + esc(tag) + '</span>' +
         '<' + (i ? 'p' : 'h1') + ' class="nm">' + esc(fullName(c)) + '</' + (i ? 'p' : 'h1') + '>' +
         '<p class="copy">' + esc(c.trim || '특판 물량을 확보한 이번 달 차량') + '</p>' +
         '<p class="bn-price"><span class="m">월</span><span class="v">' + won(c.monthly_price) + '</span><span class="w">원~</span></p>' +

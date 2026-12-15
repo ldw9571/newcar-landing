@@ -75,6 +75,20 @@ input, select, textarea, button { font-family: inherit; }
 .car-svg .ln { fill: none; stroke: var(--edge); stroke-width: 1.2; } .car-svg .rail { fill: var(--edge); }
 .car-svg .lamp { fill: var(--lamp); } .car-svg .floor { fill: var(--floor); } .car-svg .rim { fill: var(--rim); }
 
+/* 첫 화면 배너 슬라이드 */
+.hs { position: relative; overflow: hidden; }
+.hs-track { display: flex; transition: transform .8s cubic-bezier(.65,0,.25,1); will-change: transform; }
+.hs-slide { flex: 0 0 100%; min-width: 0; }
+.hs-car svg, .hs-car img { width: 100%; display: block; }
+.hs-nav { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -12px 20px 22px 0; }
+.hs-dots { display: flex; gap: 8px; }
+.hs-dot { width: 26px; height: 26px; border: 0; padding: 0; background: none; cursor: pointer; position: relative; }
+.hs-dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 4px; background: var(--mu); opacity: .45; transition: all .3s; }
+.hs-dot[aria-current="true"]::after { width: 24px; margin-left: -12px; background: var(--pt); opacity: 1; }
+.hs-arrow { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--tx); font-size: 24px; line-height: 1; cursor: pointer; transition: border-color .2s, color .2s; }
+.hs-arrow:hover { border-color: var(--pt); color: var(--pt); }
+.hs-arrow:focus-visible, .hs-dot:focus-visible { outline: 2px solid var(--pt); outline-offset: 2px; }
+
 /* 간편 상담 바 */
 .quick { position: relative; max-width: 1184px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-bottom: 0; padding: 26px 28px; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 .quick .ttl { margin: 0 18px 12px 0; font-family: var(--disp); font-size: 20px; font-weight: 700; flex: 0 0 auto; }
@@ -222,6 +236,7 @@ input, select, textarea, button { font-family: inherit; }
   .steps h3 { margin: 10px 0 6px; font-size: 17px; }
   .hero-car { margin: 12px -10px 0; }
   .hero-cap { justify-content: flex-start; text-align: left; margin: 4px 0 20px; }
+  .hs-nav { justify-content: flex-start; margin: -8px 0 18px; }
   .quick { padding: 22px 20px; }
   .sec { padding: 72px 0; }
   .h2 { font-size: 30px; }

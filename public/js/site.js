@@ -9,8 +9,8 @@
 
   var SAMPLE_CARS = [
     { id: 'demo-1', brand: 'KIA', name: '쏘렌토 하이브리드', trim: '1.6T 노블레스', category: '국산', monthly_price: 450000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '즉시출고', body_type: 'suv', featured: true },
-    { id: 'demo-2', brand: 'TESLA', name: '모델Y', trim: 'RWD · 전기 · 5인승', category: '전기', monthly_price: 500000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'suv' },
-    { id: 'demo-3', brand: 'BMW', name: '520i M 스포츠', trim: '가솔린 · 2.0', category: '수입', monthly_price: 790000, term_text: '48개월', deposit_text: '선수금 20%', mileage_text: '연 2만km', badge: '특판', body_type: 'sedan' },
+    { id: 'demo-2', brand: 'TESLA', name: '모델Y', trim: 'RWD · 전기 · 5인승', category: '전기', monthly_price: 500000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'suv', featured: true },
+    { id: 'demo-3', brand: 'BMW', name: '520i M 스포츠', trim: '가솔린 · 2.0', category: '수입', monthly_price: 790000, term_text: '48개월', deposit_text: '선수금 20%', mileage_text: '연 2만km', badge: '특판', body_type: 'sedan', featured: true },
     { id: 'demo-4', brand: 'HYUNDAI', name: '그랜저', trim: '2.5 가솔린 캘리그래피', category: '국산', monthly_price: 590000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'sedan' },
     { id: 'demo-5', brand: 'HYUNDAI', name: '아이오닉5', trim: '롱레인지 익스클루시브', category: '전기', monthly_price: 420000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '전기차', body_type: 'suv' },
     { id: 'demo-6', brand: 'HYUNDAI', name: '아반떼', trim: '1.6 가솔린 모던', category: '국산', monthly_price: 290000, term_text: '60개월', deposit_text: '보증금 0원', mileage_text: '연 2만km', badge: '특판', body_type: 'sedan' }
@@ -73,14 +73,58 @@
     if (l2) l2.textContent = '주소 ' + (co.address || '') + ' · 대표번호 ' + (cfg.phone || '') + (co.hours ? ' · ' + co.hours : '');
   }
 
+  /* 첫 화면 배너: 관리자가 "메인 배너"로 고른 차량(최대 5대)이 옆으로 넘어감 */
+  var heroTimer = null;
   function renderHero(cars) {
-    var c = cars.filter(function (x) { return x.featured; })[0] || cars[0];
     var box = $('#heroCar');
-    if (!box || !c) return;
-    box.innerHTML = carVisual(c, true) +
-      '<div class="hero-cap"><div><p class="brand">' + esc(c.brand) + '</p><p class="nm">' + esc(c.name + (c.trim ? ' ' : '')) + '<span class="muted" style="font-size:14px;font-family:\'Noto Sans KR\'">' + esc(c.trim) + '</span></p>' +
-      '<p class="pr">월 <strong>' + won(c.monthly_price) + '</strong>원~ · ' + esc(cond(c)) + '</p></div>' +
-      '<button class="btn btn-outline" type="button" data-open="' + esc(c.id) + '" style="min-height:46px">자세히 보기</button></div>';
+    if (!box) return;
+    var list = cars.filter(function (x) { return x.featured; }).slice(0, 5);
+    if (!list.length && cars[0]) list = [cars[0]];
+    if (!list.length) { box.innerHTML = ''; return; }
+    var many = list.length > 1;
+    box.innerHTML =
+      '<div class="hs" role="region" aria-roledescription="carousel" aria-label="메인 배너 차량">' +
+        '<div class="hs-track">' + list.map(function (c, i) {
+          return '<div class="hs-slide" role="group" aria-roledescription="slide" aria-label="' + (i + 1) + ' / ' + list.length + '"' + (i ? ' aria-hidden="true"' : '') + '>' +
+            '<div class="hs-car">' + carVisual(c, true) + '</div>' +
+            '<div class="hero-cap"><div><p class="brand">' + esc(c.brand) + '</p><p class="nm">' + esc(c.name + (c.trim ? ' ' : '')) + '<span class="muted" style="font-size:14px;font-family:\'Noto Sans KR\'">' + esc(c.trim) + '</span></p>' +
+            '<p class="pr">월 <strong>' + won(c.monthly_price) + '</strong>원~ · ' + esc(cond(c)) + '</p></div>' +
+            '<button class="btn btn-outline" type="button" data-open="' + esc(c.id) + '" style="min-height:46px"' + (i ? ' tabindex="-1"' : '') + '>자세히 보기</button></div></div>';
+        }).join('') + '</div>' +
+        (many ? '<div class="hs-nav"><button class="hs-arrow" type="button" data-hs="prev" aria-label="이전 차량">&#8249;</button>' +
+          '<div class="hs-dots">' + list.map(function (c, i) { return '<button type="button" class="hs-dot" data-hs-go="' + i + '" aria-label="' + esc(c.name) + ' 보기"' + (i ? '' : ' aria-current="true"') + '></button>'; }).join('') + '</div>' +
+          '<button class="hs-arrow" type="button" data-hs="next" aria-label="다음 차량">&#8250;</button></div>' : '') +
+      '</div>';
+    if (heroTimer) clearInterval(heroTimer);
+    if (!many) return;
+
+    var root = $('.hs', box), track = $('.hs-track', root), idx = 0, paused = false;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function go(n) {
+      idx = (n + list.length) % list.length;
+      track.style.transform = 'translateX(' + (-idx * 100) + '%)';
+      $$('.hs-slide', root).forEach(function (s, i) {
+        if (i === idx) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true');
+        var b = $('[data-open]', s); if (b) b.tabIndex = i === idx ? 0 : -1;
+      });
+      $$('.hs-dot', root).forEach(function (d, i) { if (i === idx) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
+    }
+    root.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-hs]'), d = e.target.closest('[data-hs-go]');
+      if (a) go(idx + (a.getAttribute('data-hs') === 'next' ? 1 : -1));
+      if (d) go(Number(d.getAttribute('data-hs-go')));
+    });
+    root.addEventListener('mouseenter', function () { paused = true; });
+    root.addEventListener('mouseleave', function () { paused = false; });
+    root.addEventListener('focusin', function () { paused = true; });
+    root.addEventListener('focusout', function () { paused = false; });
+    var x0 = null;
+    root.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; paused = true; }, { passive: true });
+    root.addEventListener('touchend', function (e) {
+      if (x0 !== null) { var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1)); }
+      x0 = null; paused = false;
+    });
+    if (!reduce) heroTimer = setInterval(function () { if (!paused && !document.hidden) go(idx + 1); }, 5000);
   }
 
   function renderCars(cat) {

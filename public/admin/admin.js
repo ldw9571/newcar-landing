@@ -49,7 +49,7 @@ if (live) {
   const mem = {
     cars: [
       { id: 'd1', brand: 'KIA', name: '쏘렌토 하이브리드', trim: '1.6T 노블레스', category: '국산', monthly_price: 450000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '즉시출고', body_type: 'suv', featured: true, visible: true, sort: 10 },
-      { id: 'd2', brand: 'TESLA', name: '모델Y', trim: 'RWD · 전기 · 5인승', category: '전기', monthly_price: 500000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'suv', featured: false, visible: true, sort: 20 },
+      { id: 'd2', brand: 'TESLA', name: '모델Y', trim: 'RWD · 전기 · 5인승', category: '전기', monthly_price: 500000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'suv', featured: true, visible: true, sort: 20 },
       { id: 'd3', brand: 'BMW', name: '520i M 스포츠', trim: '가솔린 · 2.0', category: '수입', monthly_price: 790000, term_text: '48개월', deposit_text: '선수금 20%', mileage_text: '연 2만km', badge: '특판', body_type: 'sedan', featured: false, visible: false, sort: 30 }
     ],
     leads: [
@@ -124,7 +124,7 @@ async function loadCars() {
     <tr class="${c.visible ? '' : 'off'}">
       <td style="white-space:nowrap"><button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button></td>
       <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : '<span class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A94A3">사진 없음</span>'}</td>
-      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">첫 화면</span>' : ''}<br><small class="muted">${esc([c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
+      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}<br><small class="muted">${esc([c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
       <td>${esc(c.category)}</td>
       <td class="price">월 ${won(c.monthly_price)}원</td>
       <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}</td>
@@ -189,6 +189,8 @@ carForm.addEventListener('submit', async (e) => {
   const price = Number(String(f.monthly_price.value).replace(/[^0-9]/g, ''));
   if (!f.name.value.trim()) return toast('차량명을 입력해 주세요');
   if (!price) return toast('월 납입금을 숫자로 입력해 주세요');
+  const bannerCount = state.cars.filter((c) => c.featured && c.id !== state.editing?.id).length;
+  if (f.featured.checked && bannerCount >= 5) return toast('메인 배너는 최대 5대까지예요. 다른 차량의 배너를 먼저 빼 주세요');
   const btn = $('button[type="submit"]', carForm); btn.disabled = true;
   try {
     const row = {
@@ -199,7 +201,6 @@ carForm.addEventListener('submit', async (e) => {
     };
     if (state.pendingImage) row.image_url = await api.upload(state.pendingImage);
     const saved = await api.saveCar(row);
-    if (row.featured) await Promise.all(state.cars.filter((c) => c.featured && c.id !== saved.id).map((c) => api.patchCar(c.id, { featured: false })));
     carForm.classList.add('hidden'); toast('저장했습니다. 홈페이지에 바로 반영돼요'); await loadCars();
   } catch (err) { toast('저장 실패: ' + err.message); }
   finally { btn.disabled = false; }

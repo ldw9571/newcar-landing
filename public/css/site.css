@@ -1,5 +1,5 @@
-/* 신차렌트 홈페이지 — 차세대 디자인, 테마 3종 (관리자 > 사이트 디자인에서 선택)
-   <html data-theme="blue|mono|midnight">  색은 아래 변수만 바꾸면 됩니다. */
+/* 신차렌트 홈페이지 — 차세대 디자인, 테마 5종 (관리자 > 사이트 디자인에서 선택)
+   <html data-theme="blue|ice|charcoal|mono|midnight">  색은 아래 변수만 바꾸면 됩니다. */
 :root, [data-theme="blue"] {
   --bg:#F5F7FB; --top:#EEF2F9; --line2:#DCE3EE; --soft:#E9F0FE; --soft2:#E9EEF6; --line:#E5EAF2; --card:#fff;
   --tx:#0E1A33; --tx2:#33405A; --mu:#5E6A80; --pt:#2563EB; --pt2:#0E7490; --ptx:#fff;
@@ -9,6 +9,15 @@
   --price:linear-gradient(90deg,#fff,#7FE8F6); --side:linear-gradient(160deg,#2563EB,#1E3A8A); --sidetx:#7FE8F6; --sidetx2:#fff; --sidebtn:#fff; --side1:#2563EB;
   --logo:linear-gradient(135deg,#2563EB,#22D3EE); --photo:linear-gradient(180deg,#E8EDF6,#F4F7FB); --live:#E11D48; --r:22px; --rs:12px;
   --num:'Space Grotesk',sans-serif; --ok:#11703F; --err:#B42318; --field:#fff; --shadow:0 22px 44px rgba(14,26,51,.12);
+}
+/* 아이스 라이트: 블루 + 밝은 하늘색 배너 */
+[data-theme="ice"] {
+  --bn:linear-gradient(135deg,#F3F8FF 0%,#DCE9FF 100%); --bntx:#0E1A33; --bnmu:#4A5876; --bnline:rgba(14,26,51,.16); --bnglass:rgba(255,255,255,.75); --bnsel:#fff;
+  --price:linear-gradient(90deg,#1D4ED8,#0E7490); --g1t:#1D4ED8; --chip:rgba(37,99,235,.1); --chipline:rgba(37,99,235,.3); --halo:rgba(255,255,255,.95);
+}
+/* 차콜: 블루 + 짙은 회색 배너 */
+[data-theme="charcoal"] {
+  --bn:linear-gradient(135deg,#15181E 0%,#2B303B 100%); --bnsel:#262B35; --bnmu:#C9CDD6; --halo:rgba(59,130,246,.28);
 }
 [data-theme="mono"] {
   --bg:#F4F4F2; --top:#EAEAE7; --line2:#D6D6D2; --soft:#FFEDE5; --soft2:#E8E8E5; --line:#E2E2DE; --card:#fff;

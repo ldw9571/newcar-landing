@@ -59,7 +59,7 @@ if (live) {
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
-    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30 }
+    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30 }
   };
   api = {
     async session() { return { user: { id: 'demo', email: 'demo@미리보기' } }; },
@@ -314,7 +314,7 @@ async function loadTheme() {
   fillVideos();
 }
 $$('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => { state.pickedTheme = b.dataset.themeOpt; paintTheme(); }));
-const dbHint = (err) => /video_/i.test(err.message) ? ' — Supabase에서 supabase/003_videos.sql을 먼저 실행해 주세요' : /check constraint|column .* does not exist|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/002_theme3_stats.sql을 먼저 실행해 주세요' : '';
+const dbHint = (err) => /video_main_list/i.test(err.message) ? ' — Supabase에서 supabase/004_video_slides.sql을 먼저 실행해 주세요' : /video_/i.test(err.message) ? ' — Supabase에서 supabase/003_videos.sql을 먼저 실행해 주세요' : /check constraint|column .* does not exist|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/002_theme3_stats.sql을 먼저 실행해 주세요' : '';
 $('#themeSave').addEventListener('click', async () => {
   try { await api.saveSettings({ theme: state.pickedTheme }); state.settings.theme = state.pickedTheme; paintTheme(); toast('적용했습니다. 고객 화면이 바로 바뀝니다'); }
   catch (err) { toast('저장 실패: ' + err.message + dbHint(err)); }
@@ -337,24 +337,68 @@ function ytId(input) {
   return m ? m[1] : null;
 }
 const vf = $('#videoForm');
+const vList = $('#vMainList');
+const MAX_VIDEOS = 5;
 function thumb(img, id) { img.classList.toggle('hidden', !id); if (id) img.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`; }
+function mainList(s) {
+  if (Array.isArray(s.video_main_list) && s.video_main_list.length) return s.video_main_list;
+  return s.video_main_id ? [{ id: s.video_main_id, title: s.video_main_title || '' }] : [];
+}
+function vRow(item = { id: '', title: '' }) {
+  const row = document.createElement('div');
+  row.className = 'vrow';
+  row.innerHTML = `<img class="vthumb hidden" alt="미리보기">
+    <div class="vin"><span class="vnum"></span>
+      <input data-v="url" placeholder="유튜브 링크 https://youtu.be/..." autocomplete="off" value="${item.id ? `https://www.youtube.com/watch?v=${esc(item.id)}` : ''}">
+      <input data-v="title" maxlength="60" placeholder="영상 제목" value="${esc(item.title || '')}"></div>
+    <div class="vact"><button class="btn" type="button" data-vm="up" aria-label="위로">↑</button><button class="btn" type="button" data-vm="down" aria-label="아래로">↓</button><button class="btn" type="button" data-vm="del" aria-label="삭제">✕</button></div>`;
+  thumb($('img', row), item.id);
+  $('[data-v=url]', row).addEventListener('input', (e) => thumb($('img', row), ytId(e.target.value)));
+  return row;
+}
+function vRenumber() {
+  [...vList.children].forEach((r, i) => { $('.vnum', r).textContent = `${i + 1}번 영상${i === 0 ? ' (처음 보이는 영상)' : ''}`; });
+  $('#vAdd').disabled = vList.children.length >= MAX_VIDEOS;
+}
+vList.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-vm]'); if (!b) return;
+  const row = b.closest('.vrow'), act = b.dataset.vm;
+  if (act === 'del') row.remove();
+  if (act === 'up' && row.previousElementSibling) vList.insertBefore(row, row.previousElementSibling);
+  if (act === 'down' && row.nextElementSibling) vList.insertBefore(row.nextElementSibling, row);
+  vRenumber();
+});
+$('#vAdd').addEventListener('click', () => {
+  if (vList.children.length >= MAX_VIDEOS) return toast('큰 영상은 최대 5개까지 넣을 수 있어요');
+  vList.appendChild(vRow()); vRenumber(); $('[data-v=url]', vList.lastElementChild).focus();
+});
 function fillVideos() {
   const s = state.settings || {};
-  vf.elements.main_url.value = s.video_main_id ? `https://www.youtube.com/watch?v=${s.video_main_id}` : '';
-  vf.elements.main_title.value = s.video_main_title || '';
+  vList.innerHTML = '';
+  mainList(s).forEach((it) => vList.appendChild(vRow(it)));
+  if (!vList.children.length) vList.appendChild(vRow());
+  vRenumber();
   vf.elements.shorts_url.value = s.video_shorts_id ? `https://youtube.com/shorts/${s.video_shorts_id}` : '';
   vf.elements.shorts_title.value = s.video_shorts_title || '';
-  thumb($('#vMainThumb'), s.video_main_id); thumb($('#vShortsThumb'), s.video_shorts_id);
+  thumb($('#vShortsThumb'), s.video_shorts_id);
 }
-vf.elements.main_url.addEventListener('input', (e) => thumb($('#vMainThumb'), ytId(e.target.value)));
 vf.elements.shorts_url.addEventListener('input', (e) => thumb($('#vShortsThumb'), ytId(e.target.value)));
 vf.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const main = ytId(vf.elements.main_url.value), shorts = ytId(vf.elements.shorts_url.value);
-  if (main === null) return toast('큰 영상 링크를 유튜브 주소로 넣어 주세요');
+  const list = [];
+  for (const [i, row] of [...vList.children].entries()) {
+    const id = ytId($('[data-v=url]', row).value);
+    if (id === null) return toast(`${i + 1}번 영상 링크를 유튜브 주소로 넣어 주세요`);
+    if (id) list.push({ id, title: $('[data-v=title]', row).value.trim().slice(0, 60) });
+  }
+  const shorts = ytId(vf.elements.shorts_url.value);
   if (shorts === null) return toast('쇼츠 링크를 유튜브 주소로 넣어 주세요');
-  const patch = { video_main_id: main, video_main_title: vf.elements.main_title.value.trim().slice(0, 60), video_shorts_id: shorts, video_shorts_title: vf.elements.shorts_title.value.trim().slice(0, 60) };
-  try { await api.saveSettings(patch); Object.assign(state.settings, patch); fillVideos(); toast('영상을 바꿨습니다. 홈페이지에 바로 반영돼요'); }
+  const patch = {
+    video_main_list: list.slice(0, MAX_VIDEOS),
+    video_main_id: list[0]?.id || '', video_main_title: list[0]?.title || '',
+    video_shorts_id: shorts, video_shorts_title: vf.elements.shorts_title.value.trim().slice(0, 60),
+  };
+  try { await api.saveSettings(patch); Object.assign(state.settings, patch); fillVideos(); toast(`영상을 바꿨습니다 (큰 영상 ${list.length}개). 홈페이지에 바로 반영돼요`); }
   catch (err) { toast('저장 실패: ' + err.message + dbHint(err)); }
 });
 

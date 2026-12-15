@@ -75,6 +75,7 @@ create table if not exists public.settings (
   video_main_title text not null default '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!',
   video_shorts_id text not null default 't0Nz3regnoE' check (video_shorts_id ~ '^([A-Za-z0-9_-]{11})?$'),
   video_shorts_title text not null default '차찾남 쇼츠',
+  video_main_list jsonb not null default '[{"id":"WipGGQcNIBs","title":"[LIVE] 차찾남의 봄맞이 중고차 핫 딜!"}]'::jsonb check (jsonb_typeof(video_main_list) = 'array' and jsonb_array_length(video_main_list) <= 5),
   updated_at timestamptz not null default now()
 );
 insert into public.settings (id) values (1) on conflict (id) do nothing;
@@ -82,7 +83,7 @@ insert into public.settings (id) values (1) on conflict (id) do nothing;
 -- 고객 화면이 읽는 공개 정보(테마·실적 숫자). 문자 받는 번호 등은 노출하지 않음
 create or replace view public.site_public as
   select theme, show_stats, stat_quotes, stat_month, stat_total,
-         video_main_id, video_main_title, video_shorts_id, video_shorts_title
+         video_main_id, video_main_title, video_shorts_id, video_shorts_title, video_main_list
   from public.settings where id = 1;
 grant select on public.site_public to anon, authenticated;
 

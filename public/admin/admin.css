@@ -117,3 +117,9 @@ tr.off td{color:#8A94A3;background:#FAFBFC}
   .main{padding:18px 14px 60px}
   .grid2{grid-template-columns:1fr}
 }
+.vlist{display:flex;flex-direction:column;gap:10px}
+.vrow{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;background:#fff;border:1px solid #E3E7EE;border-radius:10px;padding:8px}
+.vrow .vthumb{width:120px}.vrow .vin{display:flex;flex-direction:column;gap:6px}.vrow .vin input{width:100%;padding:8px 10px;border:1px solid #D5DBE5;border-radius:8px;font:inherit;font-size:14px;background:#fff}
+.vrow .vact{display:flex;flex-direction:column;gap:4px}.vrow .vact button{padding:2px 8px;min-width:32px}
+.vrow .vnum{font-size:12px;font-weight:700;color:#5B6B85}
+@media (max-width:600px){.vrow{grid-template-columns:1fr auto}.vrow .vthumb{grid-column:1/-1;width:100%}}

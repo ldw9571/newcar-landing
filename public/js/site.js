@@ -61,7 +61,7 @@
     if (!row) return;
     applyTheme(row.theme);
     if ('video_main_id' in row) {
-      setupVideos({ live: row.video_main_id, liveTitle: row.video_main_title, shorts: row.video_shorts_id, shortsTitle: row.video_shorts_title });
+      setupVideos({ list: row.video_main_list, live: row.video_main_id, liveTitle: row.video_main_title, shorts: row.video_shorts_id, shortsTitle: row.video_shorts_title });
     }
     if (row.show_stats) {
       $('[data-stat="quotes"]').textContent = won(row.stat_quotes);
@@ -232,24 +232,91 @@
   }
 
   /* 유튜브: 썸네일 먼저, 누르면 재생 */
+  var vsTimer = null;
+  function ytButton(id, title, tag) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', title + ' 영상 재생');
+    b.style.backgroundImage = 'url(https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg)';
+    b.innerHTML = '<span class="tag">' + tag + '</span><span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span><span class="cap">' + esc(title) + '</span>';
+    return b;
+  }
+  function ytFrame(id, title) {
+    return '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0" title="' + esc(title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  }
+  function tagOf(title) { return /live|라이브/i.test(title || '') ? 'LIVE' : 'VIDEO'; }
+
+  // 큰 영상: 여러 개면 배너처럼 넘어감 (재생을 누르면 자동 넘김 멈춤)
+  function setupMainVideos(box, list) {
+    if (vsTimer) { clearInterval(vsTimer); vsTimer = null; }
+    box.innerHTML = ''; box.style.display = '';
+    box.onclick = box.onmouseenter = box.onmouseleave = box.onfocusin = box.onfocusout = box.ontouchstart = box.ontouchend = null;
+    list = (list || []).filter(function (x) { return x && x.id; }).slice(0, 5);
+    if (!list.length) { box.style.display = 'none'; return; }
+    var track = document.createElement('div');
+    track.className = 'vs-track';
+    box.appendChild(track);
+    var slides = list.map(function (it, i) {
+      var s = document.createElement('div');
+      s.className = 'vs-slide';
+      if (list.length > 1) { s.setAttribute('role', 'group'); s.setAttribute('aria-roledescription', 'slide'); s.setAttribute('aria-label', (i + 1) + ' / ' + list.length); }
+      track.appendChild(s);
+      return s;
+    });
+    var idx = 0, paused = false, played = false;
+    function reset(i) {
+      var it = list[i], title = it.title || '방송 영상', s = slides[i];
+      s.innerHTML = '';
+      var b = ytButton(it.id, title, tagOf(title));
+      b.addEventListener('click', function () { played = true; s.innerHTML = ytFrame(it.id, title); });
+      s.appendChild(b);
+    }
+    list.forEach(function (_, i) { reset(i); });
+    if (list.length < 2) return;
+    var nav = document.createElement('div');
+    nav.className = 'vs-nav';
+    nav.innerHTML = list.map(function (it, i) { return '<button class="vs-dot" type="button" data-vs-go="' + i + '" aria-label="' + (i + 1) + '번 영상 보기"' + (i ? '' : ' aria-current="true"') + '></button>'; }).join('');
+    box.appendChild(nav);
+    box.insertAdjacentHTML('beforeend', '<button class="vs-arrow prev" type="button" data-vs="prev" aria-label="이전 영상">‹</button><button class="vs-arrow next" type="button" data-vs="next" aria-label="다음 영상">›</button>');
+    function go(n) {
+      var prev = idx;
+      idx = (n + list.length) % list.length;
+      if (prev !== idx && $('iframe', slides[prev])) reset(prev); // 넘기면 보던 영상은 멈춤
+      track.style.transform = 'translateX(' + (-idx * 100) + '%)';
+      slides.forEach(function (s, i) { if (i === idx) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true'); var b = $('button', s); if (b) b.tabIndex = i === idx ? 0 : -1; });
+      $$('.vs-dot', nav).forEach(function (d, i) { if (i === idx) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
+    }
+    go(0);
+    box.onclick = function (e) {
+      var a = e.target.closest('[data-vs]'), d = e.target.closest('[data-vs-go]');
+      if (a) go(idx + (a.getAttribute('data-vs') === 'next' ? 1 : -1));
+      if (d) go(Number(d.getAttribute('data-vs-go')));
+    };
+    box.onmouseenter = box.onfocusin = function () { paused = true; };
+    box.onmouseleave = box.onfocusout = function () { paused = false; };
+    var x0 = null;
+    box.ontouchstart = function (e) { x0 = e.touches[0].clientX; paused = true; };
+    box.ontouchend = function (e) {
+      if (x0 !== null) { var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1)); }
+      x0 = null; paused = false;
+    };
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) vsTimer = setInterval(function () { if (!paused && !played && !document.hidden) go(idx + 1); }, 6000);
+  }
+
   function setupVideos(v) {
     v = v || cfg.videos || {};
-    $$('[data-yt]').forEach(function (box) {
-      box.innerHTML = ''; box.style.display = '';
-      var kind = box.getAttribute('data-yt');
-      var id = v[kind];
-      if (!id) { box.style.display = 'none'; return; }
-      var title = kind === 'live' ? (v.liveTitle || '라이브 방송') : (v.shortsTitle || '쇼츠');
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('aria-label', title + ' 영상 재생');
-      b.style.backgroundImage = 'url(https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg)';
-      b.innerHTML = '<span class="tag">' + (kind === 'live' ? 'LIVE' : 'SHORTS') + '</span><span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span><span class="cap">' + esc(title) + '</span>';
-      b.addEventListener('click', function () {
-        box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0" title="' + esc(title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
-      });
-      box.appendChild(b);
-    });
+    var main = Array.isArray(v.list) && v.list.length ? v.list : (v.live ? [{ id: v.live, title: v.liveTitle || '라이브 방송' }] : []);
+    var live = $('[data-yt="live"]');
+    if (live) setupMainVideos(live, main);
+    var box = $('[data-yt="shorts"]');
+    if (!box) return;
+    box.innerHTML = ''; box.style.display = '';
+    if (!v.shorts) { box.style.display = 'none'; return; }
+    var title = v.shortsTitle || '쇼츠';
+    var b = ytButton(v.shorts, title, 'SHORTS');
+    b.addEventListener('click', function () { box.innerHTML = ytFrame(v.shorts, title); });
+    box.appendChild(b);
   }
 
   function setupReveal() {

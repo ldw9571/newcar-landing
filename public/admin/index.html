@@ -168,12 +168,12 @@
 
       <form class="panel pad" id="videoForm" style="margin-top:22px">
         <p style="margin:0;font-weight:700">방송 영상 (유튜브)</p>
-        <p class="muted" style="margin:2px 0 14px;font-size:13px">유튜브 주소를 붙여넣으면 홈페이지 "방송" 영상이 바뀌어요. 비워 두면 그 영상은 숨겨집니다.</p>
+        <p class="muted" style="margin:2px 0 14px;font-size:13px">유튜브 주소를 붙여넣으면 홈페이지 "방송" 영상이 바뀌어요. 큰 영상은 여러 개 넣으면 옆으로 넘어가고, ↑↓로 순서를 바꿀 수 있어요. 비워 두면 숨겨집니다.</p>
         <div class="vids">
           <div class="vbox">
-            <img class="vthumb hidden" id="vMainThumb" alt="큰 영상 미리보기">
-            <label class="fld">큰 영상 링크 (라이브·일반 영상)<input name="main_url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"></label>
-            <label class="fld">큰 영상 제목<input name="main_title" maxlength="60" placeholder="[LIVE] 차찾남의 봄맞이 중고차 핫 딜!"></label>
+            <p style="margin:0;font-weight:700;font-size:14px">큰 영상 (배너처럼 넘어가요 · 최대 5개)</p>
+            <div id="vMainList" class="vlist"></div>
+            <button class="btn" type="button" id="vAdd">+ 영상 추가</button>
           </div>
           <div class="vbox">
             <img class="vthumb hidden" id="vShortsThumb" alt="쇼츠 미리보기">

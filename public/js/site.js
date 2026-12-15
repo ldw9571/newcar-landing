@@ -52,7 +52,7 @@
   /* Supabase 읽기 (공개 정보만) */
   function sb(path) {
     return fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/' + path, {
-      headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey }
+      headers: { apikey: cfg.supabaseAnonKey }
     }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   }
 

@@ -36,7 +36,7 @@
 
 ### 2. config.js 채우기 (이 저장소)
 `public/js/config.js`에서 `supabaseUrl`, `supabaseAnonKey`, 대표번호, 사업자 정보를 채워서 커밋합니다.
-(anon key는 공개되어도 되는 키입니다. 데이터는 보안 규칙으로 보호됩니다.)
+(anon key 또는 새 Publishable key(sb_publishable_…)는 공개되어도 되는 키입니다. 데이터는 보안 규칙으로 보호됩니다.)
 
 ### 3. 솔라피 (형 명의로)
 1. https://solapi.com 가입 → **발신번호 등록** (형 휴대폰 번호, 휴대폰 인증).

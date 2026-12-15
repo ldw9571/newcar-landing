@@ -2,8 +2,8 @@
 // (anon key는 공개용 키라 페이지에 들어가도 괜찮습니다. service_role 키는 절대 여기에 넣지 마세요.)
 // 비워 두면 예시 차량으로 화면만 보여주는 "미리보기 모드"로 동작합니다.
 window.SITE_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://jiwagcuhhhhsykskquem.supabase.co',
+  supabaseAnonKey: 'sb_publishable_aWyXTA3PmwiwmT8JdXrDCA_3d5c8qzE',
 
   brand: '차찾남',
   brandSub: 'NEW CAR LEASE',

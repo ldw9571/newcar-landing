@@ -60,6 +60,9 @@
   function applySite(row) {
     if (!row) return;
     applyTheme(row.theme);
+    if ('video_main_id' in row) {
+      setupVideos({ live: row.video_main_id, liveTitle: row.video_main_title, shorts: row.video_shorts_id, shortsTitle: row.video_shorts_title });
+    }
     if (row.show_stats) {
       $('[data-stat="quotes"]').textContent = won(row.stat_quotes);
       $('[data-stat="month"]').textContent = won(row.stat_month);
@@ -229,13 +232,14 @@
   }
 
   /* 유튜브: 썸네일 먼저, 누르면 재생 */
-  function setupVideos() {
-    var v = cfg.videos || {};
+  function setupVideos(v) {
+    v = v || cfg.videos || {};
     $$('[data-yt]').forEach(function (box) {
+      box.innerHTML = ''; box.style.display = '';
       var kind = box.getAttribute('data-yt');
       var id = v[kind];
       if (!id) { box.style.display = 'none'; return; }
-      var title = kind === 'live' ? (v.liveTitle || '라이브 방송') : '쇼츠';
+      var title = kind === 'live' ? (v.liveTitle || '라이브 방송') : (v.shortsTitle || '쇼츠');
       var b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('aria-label', title + ' 영상 재생');

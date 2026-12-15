@@ -165,6 +165,24 @@
         </div>
         <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-primary" type="submit">숫자 저장</button></div>
       </form>
+
+      <form class="panel pad" id="videoForm" style="margin-top:22px">
+        <p style="margin:0;font-weight:700">방송 영상 (유튜브)</p>
+        <p class="muted" style="margin:2px 0 14px;font-size:13px">유튜브 주소를 붙여넣으면 홈페이지 "방송" 영상이 바뀌어요. 비워 두면 그 영상은 숨겨집니다.</p>
+        <div class="vids">
+          <div class="vbox">
+            <img class="vthumb hidden" id="vMainThumb" alt="큰 영상 미리보기">
+            <label class="fld">큰 영상 링크 (라이브·일반 영상)<input name="main_url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"></label>
+            <label class="fld">큰 영상 제목<input name="main_title" maxlength="60" placeholder="[LIVE] 차찾남의 봄맞이 중고차 핫 딜!"></label>
+          </div>
+          <div class="vbox">
+            <img class="vthumb hidden" id="vShortsThumb" alt="쇼츠 미리보기">
+            <label class="fld">쇼츠 링크<input name="shorts_url" placeholder="https://youtube.com/shorts/..." autocomplete="off"></label>
+            <label class="fld">쇼츠 제목<input name="shorts_title" maxlength="60" placeholder="차찾남 쇼츠"></label>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><a class="btn" href="/#tv" target="_blank" rel="noopener">홈페이지에서 보기</a><button class="btn btn-primary" type="submit">영상 저장</button></div>
+      </form>
     </section>
   </main>
 </div>

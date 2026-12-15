@@ -218,7 +218,7 @@ async function shrink(file) {
 const preview = $('#carImgPreview'), cutBtn = $('#carCut'), undoBtn = $('#carCutUndo'), cutStatus = $('#cutStatus');
 function showPreview(src, isCut) { preview.src = src; preview.classList.toggle('hidden', !src); preview.classList.toggle('cut', !!isCut); }
 function resetCut() {
-  state.beforeCut = null; undoBtn.classList.add('hidden');
+  state.beforeCut = null; state.rawCut = null; undoBtn.classList.add('hidden');
   cutBtn.disabled = !(state.pendingImage || state.editing?.image_url);
   cutStatus.textContent = cutBtn.disabled ? '사진을 고르면 누를 수 있어요' : '배경이 있는 사진이면 눌러 보세요';
 }
@@ -230,10 +230,18 @@ $('#carImg').addEventListener('change', async (e) => {
 
 /* ---------- 배경 지우기 (누끼) : 관리자 브라우저 안에서 처리 ---------- */
 let bgLib = null;
-async function cutout(src) {
+const cutOpts = $('#cutOpts');
+const CUT_KEY = 'admin-cut-opts';
+try { const o = JSON.parse(localStorage.getItem(CUT_KEY) || '{}'); for (const k of ['hq', 'edge', 'shadow']) if (k in o) cutOpts.elements[k][k === 'hq' ? 'checked' : 'value'] = o[k]; } catch {}
+const readOpts = () => ({ hq: cutOpts.elements.hq.checked, edge: cutOpts.elements.edge.value, shadow: cutOpts.elements.shadow.value });
+function saveOpts() { try { localStorage.setItem(CUT_KEY, JSON.stringify(readOpts())); } catch {} }
+
+// AI로 배경만 지운 원본 결과 (같은 사진·같은 화질이면 다시 계산하지 않음)
+async function removeBg(src, hq) {
+  if (state.rawCut && state.rawCut.src === src && state.rawCut.hq === hq) return state.rawCut.blob;
   bgLib ||= await import('/admin/vendor/bg-removal.js');
-  const out = await bgLib.removeBackground(src, {
-    model: cfg.bgModel || 'isnet_fp16',
+  const blob = await bgLib.removeBackground(src, {
+    model: cfg.bgModel || (hq ? 'isnet' : 'isnet_fp16'),
     ...(cfg.bgPublicPath ? { publicPath: cfg.bgPublicPath } : {}),
     output: { format: 'image/png', quality: 1 },
     progress: (key, cur, total) => {
@@ -241,15 +249,35 @@ async function cutout(src) {
       else if (/compute/.test(key)) cutStatus.textContent = '배경을 지우는 중…';
     },
   });
-  return polishCutout(out);
+  state.rawCut = { src, hq, blob };
+  return blob;
 }
-// 차만 남기고 여백 정리 + 아래 잘린 부분은 부드럽게 + 바닥 그림자
-async function polishCutout(blob) {
+
+// 테두리 다듬기: 투명도(알파)만 살짝 흐리게 한 뒤 바깥 번짐은 잘라 내서 계단 현상과 배경 테두리를 줄임
+function refineEdges(img, W, H, level) {
+  const r = level === 'strong' ? 2 : 1, cut = level === 'strong' ? 0.22 : 0.14;
+  const a = new Float32Array(W * H), t = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) a[i] = img[i * 4 + 3] / 255;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // 가로
+    let s = 0, n = 0; for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < W) { s += a[y * W + xx]; n++; } } t[y * W + x] = s / n;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // 세로
+    let s = 0, n = 0; for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < H) { s += t[yy * W + x]; n++; } }
+    const v = Math.min(1, Math.max(0, (s / n - cut) / (1 - cut * 2)));
+    img[(y * W + x) * 4 + 3] = Math.round(Math.min(v, a[y * W + x] > 0.98 ? 1 : v) * 255);
+  }
+}
+
+const SHADOW = { none: 0, light: 0.55, normal: 1, dark: 1.6 };
+// 차만 남기고 여백 정리 + 테두리 다듬기 + 아래 잘린 부분은 부드럽게 + 바닥 그림자
+async function polishCutout(blob, opts) {
   const bmp = await createImageBitmap(blob);
   const W = bmp.width, H = bmp.height;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0);
-  const data = cx.getImageData(0, 0, W, H).data;
+  const id = cx.getImageData(0, 0, W, H);
+  if (opts.edge !== 'off') { refineEdges(id.data, W, H, opts.edge); cx.putImageData(id, 0, 0); }
+  const data = id.data;
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) throw new Error('차를 찾지 못했어요. 차가 크게 나온 사진으로 해 보세요');
@@ -265,29 +293,40 @@ async function polishCutout(blob) {
   const scale = Math.min(1, 1600 / OW);
   const out = document.createElement('canvas'); out.width = Math.round(OW * scale); out.height = Math.round(OH * scale);
   const oc = out.getContext('2d'); oc.scale(scale, scale);
-  // 바닥 그림자 (타원형으로 퍼지는 그림자, 모든 브라우저에서 같은 모양)
-  oc.save(); oc.translate(pad + w / 2, h * 0.95); oc.scale(1, 0.16);
-  const sg = oc.createRadialGradient(0, 0, 0, 0, 0, w * 0.5);
-  sg.addColorStop(0, 'rgba(10,20,40,.42)'); sg.addColorStop(0.6, 'rgba(10,20,40,.18)'); sg.addColorStop(1, 'rgba(10,20,40,0)');
-  oc.fillStyle = sg; oc.beginPath(); oc.arc(0, 0, w * 0.5, 0, Math.PI * 2); oc.fill(); oc.restore();
+  const k = SHADOW[opts.shadow] ?? 1;
+  if (k > 0) { // 바닥 그림자 (타원형으로 퍼지는 그림자)
+    oc.save(); oc.translate(pad + w / 2, h * 0.95); oc.scale(1, 0.16);
+    const sg = oc.createRadialGradient(0, 0, 0, 0, 0, w * 0.5);
+    sg.addColorStop(0, `rgba(10,20,40,${Math.min(0.9, 0.42 * k).toFixed(2)})`); sg.addColorStop(0.6, `rgba(10,20,40,${Math.min(0.5, 0.18 * k).toFixed(2)})`); sg.addColorStop(1, 'rgba(10,20,40,0)');
+    oc.fillStyle = sg; oc.beginPath(); oc.arc(0, 0, w * 0.5, 0, Math.PI * 2); oc.fill(); oc.restore();
+  }
   oc.drawImage(car, pad, 0);
   const png = await new Promise((r) => out.toBlob(r, 'image/png'));
   return new File([png], 'car.png', { type: 'image/png' });
 }
-cutBtn.addEventListener('click', async () => {
-  const src = state.pendingImage || state.editing?.image_url; if (!src) return;
-  cutBtn.disabled = true; const before = state.pendingImage; const beforeSrc = preview.src;
-  cutStatus.textContent = '준비 중… (처음엔 1분 정도 걸릴 수 있어요)';
+
+async function runCut(onlyPolish) {
+  const original = state.beforeCut ? state.beforeCut.image : state.pendingImage;
+  const src = original || state.editing?.image_url; if (!src) return;
+  const opts = readOpts(); saveOpts();
+  cutBtn.disabled = true; cutOpts.classList.add('busy');
+  if (!state.beforeCut) state.beforeCut = { image: state.pendingImage, src: preview.src };
+  cutStatus.textContent = onlyPolish ? '다시 다듬는 중…' : `준비 중… (처음엔 ${opts.hq ? '2~3분' : '1분'} 정도 걸릴 수 있어요)`;
   try {
-    const file = await cutout(src);
-    state.beforeCut = { image: before, src: beforeSrc };
+    const file = await polishCutout(await removeBg(src, opts.hq), opts);
     state.pendingImage = file; showPreview(URL.createObjectURL(file), true);
     undoBtn.classList.remove('hidden');
-    cutStatus.textContent = '완료! 마음에 들면 저장하기를 누르세요';
+    cutStatus.textContent = '완료! 옵션을 바꾸면 바로 다시 적용돼요. 마음에 들면 저장하기';
   } catch (err) {
     console.error(err); cutStatus.textContent = '배경 지우기 실패: ' + (err.message || '다시 시도해 주세요');
-  } finally { cutBtn.disabled = false; }
-});
+    if (!state.rawCut) { state.beforeCut = null; }
+  } finally { cutBtn.disabled = false; cutOpts.classList.remove('busy'); }
+}
+cutBtn.addEventListener('click', () => runCut(false));
+// 테두리·그림자는 바로 다시 적용, 고화질은 AI를 다시 돌려야 해서 버튼을 눌러야 함
+cutOpts.elements.edge.addEventListener('change', () => { saveOpts(); if (state.rawCut && state.beforeCut) runCut(true); });
+cutOpts.elements.shadow.addEventListener('change', () => { saveOpts(); if (state.rawCut && state.beforeCut) runCut(true); });
+cutOpts.elements.hq.addEventListener('change', () => { saveOpts(); if (state.beforeCut) cutStatus.textContent = '고화질을 바꿨어요. 배경 지우기를 다시 눌러 주세요'; });
 undoBtn.addEventListener('click', () => {
   if (!state.beforeCut) return;
   state.pendingImage = state.beforeCut.image; showPreview(state.beforeCut.src, false);

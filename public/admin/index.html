@@ -66,7 +66,12 @@
             <label class="fld">사진 없을 때 그림<select name="body_type"><option value="suv">SUV</option><option value="sedan">세단</option></select></label>
           </div>
           <div class="fld">사진
-            <div class="drop"><img id="carImgPreview" alt="" class="hidden"><span><input type="file" id="carImg" accept="image/jpeg,image/png,image/webp"><br><small>가로로 긴 사진 추천 · 5MB 이하</small></span></div>
+            <div class="drop"><img id="carImgPreview" alt="" class="hidden"><span><input type="file" id="carImg" accept="image/jpeg,image/png,image/webp"><br><small>가로로 긴 사진 추천 · 15MB 이하</small></span></div>
+            <div class="cut-row">
+              <button class="btn" type="button" id="carCut" disabled>✂ 배경 지우기 (누끼)</button>
+              <button class="btn hidden" type="button" id="carCutUndo">되돌리기</button>
+              <span class="muted" id="cutStatus" role="status" aria-live="polite">사진을 고르면 누를 수 있어요</span>
+            </div>
           </div>
           <label class="chk"><input type="checkbox" name="featured">메인 배너에 넣기 <small class="muted">(최대 5대 · 목록 순서대로 넘어감)</small></label>
           <label class="chk"><input type="checkbox" name="visible" checked>홈페이지에 노출</label>

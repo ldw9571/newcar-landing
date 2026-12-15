@@ -59,7 +59,9 @@ tr.off td{color:#8A94A3;background:#FAFBFC}
 .chk{display:flex;align-items:center;gap:8px;font-size:14px}
 .chk input{width:18px;height:18px}
 .drop{border:1.5px dashed #C5CDD9;border-radius:10px;padding:12px;display:flex;align-items:center;gap:12px;font-size:13px;color:#5B677A;font-weight:400}
-.drop img{width:96px;height:60px;object-fit:cover;border-radius:6px;background:#EEF1F5}
+.drop img{width:160px;height:100px;object-fit:contain;border-radius:6px;background:#EEF1F5}
+.drop img.cut{background:repeating-conic-gradient(#E3E7EE 0 25%,#fff 0 50%) 0 0/16px 16px}
+.cut-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-weight:400}.cut-row .muted{font-size:12px}
 .cars-layout{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
 .cars-layout .panel:first-child{flex:999 1 560px;min-width:0}
 .editor{flex:1 1 320px;max-width:400px;padding:20px;display:flex;flex-direction:column;gap:12px}

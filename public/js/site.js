@@ -410,7 +410,7 @@
   function man(v) { return v == null || v === '' ? '' : Number(v) === 0 ? '없음' : won(v) + '만원'; }
   function usedType(u) { return /suv|쏘렌토|싼타페|팰리세이드|투싼|스포티지|모델y|gv70|gv80|카니발|qm6|토레스/i.test((u.title || '') + (u.model || '')) ? 'suv' : 'sedan'; }
   function usedPhoto(u, eager) {
-    var src = (u.photos || [])[0];
+    var src = u.thumb || (u.photos || [])[0];
     return src ? '<img src="' + esc(src) + '" alt="' + esc(u.title) + '"' + (eager ? '' : ' loading="lazy"') + '>' : carSvg(usedType(u));
   }
   function usedCard(u) {

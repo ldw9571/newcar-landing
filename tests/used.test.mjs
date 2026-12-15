@@ -15,7 +15,10 @@ function mem() {
       patchUsed: async (id, p) => Object.assign(rows.get(id), p),
       listUsed: async () => [...rows.values()].map((r) => ({ encar_id: r.encar_id, status: r.status }))
     },
-    storage: { upload: async (b, path) => { files.push(b + '/' + path); return `https://cdn/${b}/${path}`; } }
+    storage: {
+      upload: async (b, path) => { files.push(b + '/' + path); return `https://x.supabase.co/storage/v1/object/public/${b}/${path}`; },
+      remove: async (b, paths) => { paths.forEach((p) => files.push('DEL ' + b + '/' + p)); }
+    }
   };
 }
 const deps = (m) => ({ token: TOKEN, now: () => Date.parse('2026-12-15T10:00:00Z'), db: m.db, storage: m.storage });
@@ -34,7 +37,7 @@ test('등록 → 사진 → 판매완료 → 다시 판매중', async () => {
   assert.equal(row.encar_url, 'https://fem.encar.com/cars/detail/41234567');
   await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: 2, data: JPG }, TOKEN, d);
   await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: 1, data: JPG }, TOKEN, d);
-  assert.deepEqual(row.photos, ['https://cdn/used-photos/41234567/001.jpg', 'https://cdn/used-photos/41234567/002.jpg']);
+  assert.deepEqual(row.photos, ['https://x.supabase.co/storage/v1/object/public/used-photos/41234567/001.jpg', 'https://x.supabase.co/storage/v1/object/public/used-photos/41234567/002.jpg']);
   assert.equal((await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: 3, data: Buffer.from('nope').toString('base64') }, TOKEN, d)).status, 400);
   await handleUsedSync({ action: 'status', encar_id: '41234567', status: 'sold' }, TOKEN, d);
   assert.equal(row.status, 'sold'); assert.ok(row.sold_at);
@@ -92,4 +95,22 @@ test('중고렌트 문의: 차량 이름을 DB에서 가져옴', async () => {
   const d = leadDeps();
   await handleLead({ ...base, kind: 'used', used_car_id: '33333333-3333-3333-3333-333333333333', car_name: '아무거나' }, 'ip', d);
   assert.equal(d.rows[0].car_name, '[중고] 현대 그랜저');
+});
+
+test('목록용 작은 사진 + 판매완료 사진 정리', async () => {
+  const m = mem(); const d = deps(m);
+  await handleUsedSync({ action: 'upsert', car: { encar_id: '41234567', title: 'x' } }, TOKEN, d);
+  for (const s of [1, 2, 3]) await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: s, data: JPG }, TOKEN, d);
+  await handleUsedSync({ action: 'thumb', encar_id: '41234567', data: JPG }, TOKEN, d);
+  assert.match(m.rows.get('41234567').thumb, /used-photos\/41234567\/thumb\.jpg\?v=/);
+  const r = await handleUsedSync({ action: 'prune', encar_id: '41234567', keep: 1 }, TOKEN, d);
+  assert.equal(r.body.removed, 2);
+  assert.equal(m.rows.get('41234567').photos.length, 1);
+  assert.deepEqual(m.files.filter((f) => f.startsWith('DEL')), ['DEL used-photos/41234567/002.jpg', 'DEL used-photos/41234567/003.jpg']);
+});
+
+test('사용량 조회', async () => {
+  const m = mem(); m.db.storageUsage = async () => ({ buckets: { 'used-photos': 123 }, db_bytes: 456 });
+  const r = await handleUsedSync({ action: 'usage' }, TOKEN, deps(m));
+  assert.deepEqual(r.body, { ok: true, buckets: { 'used-photos': 123 }, db_bytes: 456 });
 });

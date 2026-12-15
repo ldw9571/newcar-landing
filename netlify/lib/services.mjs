@@ -14,7 +14,8 @@ export function supabaseStorage(url, serviceKey, fetchImpl = fetch) {
     },
     async remove(bucket, paths) {
       if (!paths.length) return;
-      await fetchImpl(`${base}object/${bucket}`, { method: 'DELETE', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) });
+      const r = await fetchImpl(`${base}object/${bucket}`, { method: 'DELETE', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) });
+      if (!r.ok) throw new Error(`Storage ${r.status}: ${(await r.text()).slice(0, 200)}`);
     }
   };
 }
@@ -63,6 +64,10 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
     },
     async patchUsed(encarId, patch) {
       await req(`used_cars?encar_id=eq.${q(encarId)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+    },
+    async storageUsage() {
+      const r = await req('rpc/storage_usage', { method: 'POST', body: '{}' });
+      return r.json();
     },
     async listUsed() {
       const r = await req('used_cars?select=encar_id,status,photos&encar_id=not.is.null&limit=2000');

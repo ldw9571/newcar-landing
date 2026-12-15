@@ -31,8 +31,11 @@ export function carRow(c) {
  * actions
  *  upsert  {car:{encar_id,...}}             차량 정보 등록·수정 (판매중으로)
  *  photo   {encar_id, seq, data(base64)}     사진 1장 올리기 (seq 순서로 정렬)
+ *  thumb   {encar_id, data(base64)}          목록용 작은 사진
  *  status  {encar_id, status:'sold'|'sale'}  판매완료 / 다시 판매중
+ *  prune   {encar_id, keep:1}                판매완료 차 사진 정리 (앞 keep장만 남김)
  *  list    {}                                사이트에 있는 엔카 차량 목록
+ *  usage   {}                                보관함·DB 사용량 (바이트)
  */
 export async function handleUsedSync(body, token, deps) {
   if (!tokenOk(token, deps.token)) return { status: 401, body: { ok: false, error: 'unauthorized' } };
@@ -40,6 +43,7 @@ export async function handleUsedSync(body, token, deps) {
   const now = new Date(deps.now()).toISOString();
 
   if (body.action === 'list') return { status: 200, body: { ok: true, cars: await deps.db.listUsed() } };
+  if (body.action === 'usage') return { status: 200, body: { ok: true, ...(await deps.db.storageUsage()) } };
 
   const encarId = String(body.encar_id ?? body.car?.encar_id ?? '');
   if (!ID.test(encarId)) return { status: 400, body: { ok: false, error: 'encar_id' } };
@@ -61,6 +65,29 @@ export async function handleUsedSync(body, token, deps) {
     const photos = [...new Set([...(body.reset ? [] : car.photos || []), url])].sort();
     await deps.db.patchUsed(encarId, { photos, updated_at: now });
     return { status: 200, body: { ok: true, photos: photos.length } };
+  }
+
+  if (body.action === 'thumb') {
+    const img = decodeImage({ data: body.data });
+    if (!img) return { status: 400, body: { ok: false, error: 'image' } };
+    const car = await deps.db.getUsed(encarId);
+    if (!car) return { status: 404, body: { ok: false, error: 'upsert first' } };
+    const url = await deps.storage.upload('used-photos', `${encarId}/thumb.${img.ext}`, img.buf, img.type);
+    await deps.db.patchUsed(encarId, { thumb: url + '?v=' + Date.parse(now), updated_at: now });
+    return { status: 200, body: { ok: true } };
+  }
+
+  if (body.action === 'prune') {
+    const car = await deps.db.getUsed(encarId);
+    if (!car) return { status: 200, body: { ok: true, skipped: true } };
+    const keep = Math.max(1, Math.min(5, int(body.keep) || 1));
+    const photos = car.photos || [];
+    const drop = photos.slice(keep);
+    const marker = '/object/public/used-photos/';
+    const paths = drop.map((u) => (u.includes(marker) ? u.split(marker)[1].split('?')[0] : null)).filter(Boolean);
+    if (paths.length) await deps.storage.remove('used-photos', paths);
+    await deps.db.patchUsed(encarId, { photos: photos.slice(0, keep), updated_at: now });
+    return { status: 200, body: { ok: true, removed: paths.length } };
   }
 
   if (body.action === 'status') {

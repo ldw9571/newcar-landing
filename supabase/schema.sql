@@ -385,3 +385,18 @@ drop policy if exists "used-photos: perm write" on storage.objects;
 create policy "used-photos: perm write" on storage.objects for insert to authenticated with check (bucket_id = 'used-photos' and public.has_perm('used'));
 drop policy if exists "used-photos: perm delete" on storage.objects;
 create policy "used-photos: perm delete" on storage.objects for delete to authenticated using (bucket_id = 'used-photos' and public.has_perm('used'));
+
+-- 12) 목록용 작은 사진 + 저장 용량 확인 -------------------------------------------
+alter table public.used_cars add column if not exists thumb text not null default '';  -- 목록용 작은 사진
+
+-- 서버(수집기 연동)만 호출: 보관함별 사용량과 DB 크기(바이트)
+create or replace function public.storage_usage()
+returns jsonb language sql stable security definer set search_path = public, storage as $$
+  select jsonb_build_object(
+    'buckets', coalesce((select jsonb_object_agg(bucket_id, bytes) from (
+        select bucket_id, sum(coalesce((metadata->>'size')::bigint, 0)) as bytes from storage.objects group by bucket_id) b), '{}'::jsonb),
+    'db_bytes', pg_database_size(current_database())
+  );
+$$;
+revoke all on function public.storage_usage() from public, anon, authenticated;
+grant execute on function public.storage_usage() to service_role;

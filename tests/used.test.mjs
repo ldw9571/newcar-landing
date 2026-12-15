@@ -26,6 +26,8 @@ const deps = (m) => ({ token: TOKEN, now: () => Date.parse('2026-12-15T10:00:00Z
 test('토큰이 틀리거나 짧으면 거절', async () => {
   assert.equal((await handleUsedSync({ action: 'list' }, 'nope', deps(mem()))).status, 401);
   assert.equal(tokenOk('short', 'short'), false);
+  assert.equal(tokenOk(TOKEN, ' SITE_SYNC_TOKEN=' + TOKEN + '\n'), true);
+  assert.equal(tokenOk(TOKEN, '"' + TOKEN + '"'), true);
 });
 
 test('등록 → 사진 → 판매완료 → 다시 판매중', async () => {

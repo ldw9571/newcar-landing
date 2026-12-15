@@ -5,8 +5,14 @@ import { clean, decodeImage } from './lead.mjs';
 const ID = /^[0-9]{5,12}$/;
 const int = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
 
+// 붙여넣기 실수(앞뒤 공백·따옴표, "SITE_SYNC_TOKEN=" 같은 앞부분)는 걸러서 비교
+export function normToken(v) {
+  return String(v ?? '').trim().replace(/^[A-Z_]*TOKEN\s*=\s*/, '').replace(/^["']|["']$/g, '').trim();
+}
+
 export function tokenOk(given, expected) {
-  if (!expected || expected.length < 16 || typeof given !== 'string') return false;
+  given = normToken(given); expected = normToken(expected);
+  if (!expected || expected.length < 16 || !given) return false;
   const a = Buffer.from(given), b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }

@@ -37,6 +37,12 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
       const [out] = await r.json();
       return out;
     },
+    // 오늘 이 종류의 알림을 아직 안 보냈으면 true (DB 함수가 한 번에 기록까지 함)
+    async claimAlert(type, day) {
+      const r = await fetchImpl(base + 'rpc/claim_alert', { method: 'POST', headers, body: JSON.stringify({ p_type: type, p_day: day }) });
+      if (!r.ok) return false;
+      return (await r.json()) === true;
+    },
     async updateLead(id, patch) {
       await req(`leads?id=eq.${q(id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
     }

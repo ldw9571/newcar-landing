@@ -1,7 +1,7 @@
 // 실행: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleLead, buildSmsText, smsBytes, kstDayStart, clean } from '../netlify/lib/lead.mjs';
+import { handleLead, buildSmsText, smsBytes, kstDayStart, kstDate, clean } from '../netlify/lib/lead.mjs';
 import { solapiAuth, solapiSender, supabaseDb } from '../netlify/lib/services.mjs';
 import { createHmac } from 'node:crypto';
 
@@ -132,4 +132,37 @@ test('Supabase 개수 세기: content-range 읽기', async () => {
     return new Response('[]', { status: 200, headers: { 'content-range': '0-0/7' } });
   });
   assert.equal(await db.countSentSince('2026-12-13T15:00:00.000Z'), 7);
+});
+
+function alertDb(settings) {
+  const db = memDb({ alert_enabled: true, alert_recipients: ['010-9999-0000'], ...settings });
+  const claimed = new Set();
+  db.claimAlert = async (type, day) => { const k = type + day; if (claimed.has(k)) return false; claimed.add(k); return true; };
+  return db;
+}
+
+test('악용 알림: IP 차단되면 개발자에게 하루 1번만', async () => {
+  const db = alertDb(); const d = deps(db);
+  for (let i = 0; i < 6; i++) await handleLead(ok({ phone: '010-1234-56' + (10 + i) }), 'same-ip', d);
+  const alerts = d.sent.filter((m) => m.recipients[0] === '01099990000');
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].text, /IP/);
+});
+
+test('악용 알림: 하루 상한 도달 / 문자 실패도 알림, 꺼져 있으면 안 보냄', async () => {
+  const db = alertDb({ daily_cap: 0 }); const d = deps(db);
+  await handleLead(ok(), 'a', d); await handleLead(ok({ phone: '010-2222-3333' }), 'b', d);
+  assert.equal(d.sent.filter((m) => /상한/.test(m.text)).length, 1);
+
+  const db2 = alertDb(); const d2 = deps(db2, async (m) => (m.text.startsWith('[상담]') ? { ok: false, error: 'NotEnoughBalance' } : { ok: true }));
+  await handleLead(ok(), 'a', d2);
+  assert.equal(d2.sent.filter((m) => /실패/.test(m.text)).length, 1);
+
+  const db3 = alertDb({ alert_enabled: false, daily_cap: 0 }); const d3 = deps(db3);
+  await handleLead(ok(), 'a', d3);
+  assert.equal(d3.sent.length, 0);
+});
+
+test('한국 날짜 문자열', () => {
+  assert.equal(kstDate(Date.parse('2026-12-14T15:30:00Z')), '2026-12-15');
 });

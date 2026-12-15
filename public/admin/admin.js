@@ -68,7 +68,7 @@ if (live) {
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
-    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00' },
+    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00' },
     team: [{ user_id: 'demo', email: 'demo@미리보기', role: 'dev', perms: [], memo: '개발자', created_at: new Date(now - 72 * HOUR).toISOString() }]
   };
   api = {
@@ -380,6 +380,12 @@ async function loadSms() {
   $('#rcpts').innerHTML = ''; (s.sms_recipients?.length ? s.sms_recipients : ['']).forEach(rcptRow);
   smsForm.elements.dedupe_hours.value = s.dedupe_hours; smsForm.elements.ip_per_hour.value = s.ip_per_hour; smsForm.elements.daily_cap.value = s.daily_cap;
   $$('input[name="sms_format"]', smsForm).forEach((r) => (r.checked = r.value === s.sms_format));
+  $('#alertOn').setAttribute('aria-checked', String(s.alert_enabled !== false));
+  smsForm.elements.alert_recipients.value = (s.alert_recipients || []).map(fmtPhone).join(', ');
+  const kDay = new Date(Date.now() + 9 * HOUR).toISOString().slice(0, 10), sentA = s.alert_sent || {};
+  const AN = { blocked_ip: 'IP 차단', skipped_cap: '하루 상한', sms_failed: '발송 실패' };
+  const hit = Object.keys(AN).filter((k) => sentA[k] === kDay).map((k) => AN[k]);
+  $('#alertToday').textContent = 'alert_enabled' in s ? (hit.length ? `오늘 보낸 알림: ${hit.join(', ')}` : '오늘 보낸 알림 없음') : '이 기능을 쓰려면 Supabase에서 supabase/008_abuse_alert.sql을 실행해 주세요';
   const today = await api.leads(kstDayStart().toISOString());
   const sent = today.filter((l) => l.sms_status === 'sent').length;
   $('#stSent').textContent = sent + '건';
@@ -388,6 +394,7 @@ async function loadSms() {
   $('#stBar').style.width = Math.min(100, s.daily_cap ? (sent / s.daily_cap) * 100 : 100) + '%';
   $('#stCap').textContent = `하루 상한 ${s.daily_cap}건 중 ${sent}건 사용`;
 }
+$('#alertOn').addEventListener('click', (e) => e.currentTarget.setAttribute('aria-checked', String(e.currentTarget.getAttribute('aria-checked') !== 'true')));
 $('#smsOn').addEventListener('click', (e) => e.currentTarget.setAttribute('aria-checked', String(e.currentTarget.getAttribute('aria-checked') !== 'true')));
 $('#addRcpt').addEventListener('click', () => rcptRow());
 smsForm.addEventListener('submit', async (e) => {
@@ -401,6 +408,12 @@ smsForm.addEventListener('submit', async (e) => {
     sms_format: $('input[name="sms_format"]:checked', smsForm)?.value || 'short',
     dedupe_hours: int('dedupe_hours', 0, 720), ip_per_hour: int('ip_per_hour', 1, 100), daily_cap: int('daily_cap', 0, 1000)
   };
+  if ('alert_enabled' in (state.settings || {})) {
+    const al = smsForm.elements.alert_recipients.value.split(/[,\s]+/).map((x) => x.replace(/[^0-9]/g, '')).filter(Boolean);
+    const badA = al.find((n) => !/^0\d{8,10}$/.test(n));
+    if (badA) return toast(`알림 번호를 확인해 주세요: ${badA}`);
+    patch.alert_enabled = $('#alertOn').getAttribute('aria-checked') === 'true'; patch.alert_recipients = [...new Set(al)];
+  }
   if (patch.sms_enabled && !patch.sms_recipients.length) toast('받는 번호가 없으면 문자가 가지 않아요');
   try { await api.saveSettings(patch); toast('설정을 저장했습니다'); await loadSms(); } catch (err) { toast('저장 실패: ' + err.message); }
 });

@@ -50,6 +50,26 @@ export function validate(body) {
   return { lead: { name, phone, customer_type, car_id, car_name: clean(body.car_name, 40) || '상담 후 결정', memo: clean(body.memo, 200) } };
 }
 
+// 한국 날짜 'YYYY-MM-DD'
+export function kstDate(nowMs) { return new Date(nowMs + 9 * HOUR).toISOString().slice(0, 10); }
+
+export const ALERT_TEXT = {
+  blocked_ip: (s) => `[홈페이지 알림] 같은 IP에서 신청이 반복돼 차단 중이에요(1시간 ${s.ip_per_hour}건 초과). 상담 목록 '차단' 확인`,
+  skipped_cap: (s) => `[홈페이지 알림] 오늘 상담 문자 상한 ${s.daily_cap}건에 도달해 문자를 멈췄어요. 신청은 계속 저장돼요`,
+  sms_failed: (s, err) => `[홈페이지 알림] 상담 문자 발송 실패. 솔라피 잔액·설정 확인 필요 (${String(err || '').slice(0, 30)})`
+};
+
+// 악용 방지에 걸리면 개발자에게 알림 문자 (종류별로 하루 1번만, DB에서 원자적으로 선점)
+async function notify(type, s, deps, now, extra) {
+  try {
+    if (s.alert_enabled === false || !deps.db.claimAlert) return;
+    const to = (s.alert_recipients || []).map(normPhone).filter((p) => /^01\d{8,9}$|^0\d{8,10}$/.test(p));
+    if (!to.length) return;
+    if (!(await deps.db.claimAlert(type, kstDate(now)))) return;
+    await deps.sendSms({ recipients: to, text: ALERT_TEXT[type](s, extra) });
+  } catch (e) { console.error('alert failed', type, e && e.message); }
+}
+
 /**
  * deps: {
  *   now: () => ms, salt: string,
@@ -77,6 +97,7 @@ export async function handleLead(body, ip, deps) {
   if (ipCount >= s.ip_per_hour) {
     // 기록은 상한의 3배까지만 남김 (DB가 장난 신청으로 가득 차지 않게)
     if (ipCount < s.ip_per_hour * 3) await deps.db.insertLead({ ...lead, ip_hash, sms_status: 'blocked_ip' });
+    await notify('blocked_ip', s, deps, now);
     return { status: 429, body: { ok: false, message: '신청이 너무 많습니다. 잠시 후 다시 시도하시거나 전화로 문의해 주세요.' } };
   }
 
@@ -106,5 +127,7 @@ export async function handleLead(body, ip, deps) {
     }
   }
   await deps.db.updateLead(saved.id, { sms_status, sms_error });
+  if (sms_status === 'skipped_cap') await notify('skipped_cap', s, deps, now);
+  if (sms_status === 'failed') await notify('sms_failed', s, deps, now, sms_error);
   return { status: 200, body: { ok: true } };
 }

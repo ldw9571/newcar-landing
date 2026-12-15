@@ -7,6 +7,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const won = (n) => Number(n || 0).toLocaleString('ko-KR');
 const fmtPhone = (p) => String(p || '').replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
 const HOUR = 3600e3;
+// 아이디 로그인: '@'가 없으면 내부적으로 아이디@로그인도메인 이메일로 바꿈 (메일은 보내지 않음)
+const LOGIN_DOMAIN = cfg.loginDomain || 'jungang.local';
+const toLogin = (v) => { v = String(v || '').trim().toLowerCase(); return v.includes('@') ? v : v + '@' + LOGIN_DOMAIN; };
+const showId = (e) => String(e || '').replace('@' + LOGIN_DOMAIN, '');
 const kstDayStart = (ms = Date.now()) => { const k = ms + 9 * HOUR; return new Date(k - (k % (24 * HOUR)) - 9 * HOUR); };
 const fmtTime = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * HOUR); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
 
@@ -114,7 +118,8 @@ async function boot() {
     $('#loginMsg').textContent = '관리자로 등록되지 않은 계정입니다. (README의 "관리자 등록" 참고)';
     await api.logout(); return;
   }
-  $('#who').textContent = s.user.email || '';
+  $('#who').textContent = showId(s.user.email);
+  $$('[data-login-domain]').forEach((el) => { el.textContent = LOGIN_DOMAIN; });
   $('#roleName').textContent = ROLE_NAME[state.role] || '';
   $$('.side [data-view]').forEach((el) => { if (!can(el.dataset.view)) el.remove(); });
   $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
@@ -127,7 +132,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = new FormData(e.target); const btn = $('button', e.target);
   btn.disabled = true; $('#loginMsg').textContent = '확인 중…';
-  try { await api.login(f.get('email'), f.get('password')); location.reload(); }
+  try { await api.login(toLogin(f.get('email')), f.get('password')); location.reload(); }
   catch (err) { $('#loginMsg').textContent = '로그인 실패: 이메일이나 비밀번호를 확인해 주세요.'; }
   finally { btn.disabled = false; }
 });
@@ -520,11 +525,11 @@ async function loadTeam() {
   $('#teamRows').innerHTML = rows.map((a) => {
     const dev = (a.role || 'dev') === 'dev';
     return `<tr data-uid="${esc(a.user_id)}">
-    <td>${esc(a.email || a.user_id)}<br><small class="muted">${esc(a.memo || '')}</small></td>
+    <td>${esc(showId(a.email) || a.user_id)}<br><small class="muted">${esc(a.memo || '')}</small></td>
     <td><span class="pill ${dev ? 'p-ok' : 'p-gray'}">${ROLE_NAME[a.role || 'dev']}</span></td>
     <td><div class="perms">${dev ? '<span class="muted" style="font-size:13px">모든 메뉴 + 관리자 계정</span>' : permBoxes(a.perms || ['cars', 'leads'])}</div></td>
     <td>${a.created_at ? fmtTime(a.created_at) : ''}</td>
-    <td>${dev ? '' : `<div style="display:flex;gap:6px"><button class="btn btn-sm" type="button" data-perms-save>권한 저장</button><button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(a.email || '')}">해제</button></div>`}</td></tr>`;
+    <td>${dev ? '' : `<div style="display:flex;gap:6px"><button class="btn btn-sm" type="button" data-perms-save>권한 저장</button><button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(showId(a.email))}">해제</button></div>`}</td></tr>`;
   }).join('') || '<tr><td colspan="5" class="muted">등록된 관리자가 없어요</td></tr>';
 }
 $('#teamRows').addEventListener('click', async (e) => {
@@ -544,7 +549,7 @@ teamForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = teamForm.elements;
   try {
-    await api.assign(f.email.value.trim(), f.role.value, f.memo.value.trim(), $$('#newPerms input:checked').map((i) => i.value));
+    await api.assign(toLogin(f.email.value), f.role.value, f.memo.value.trim(), $$('#newPerms input:checked').map((i) => i.value));
     toast(`${f.email.value.trim()} 계정을 ${ROLE_NAME[f.role.value]}로 지정했습니다`); teamForm.reset(); $('#newPerms').innerHTML = permBoxes(['cars', 'leads']); await loadTeam();
   } catch (err) { toast('지정 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/006, 007 SQL을 먼저 실행해 주세요' : '')); }
 });

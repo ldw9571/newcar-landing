@@ -17,7 +17,7 @@
   <form id="loginForm">
     <h1>관리자 로그인</h1>
     <p class="muted" style="margin:0;font-size:14px">홈페이지 관리자만 들어올 수 있어요.</p>
-    <label class="fld">이메일<input name="email" type="email" autocomplete="username" required></label>
+    <label class="fld">아이디 <small>또는 이메일</small><input name="email" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
     <label class="fld">비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
     <button class="btn btn-primary" type="submit">로그인</button>
     <p class="muted" id="loginMsg" role="status" style="margin:0;font-size:13px"></p>
@@ -229,11 +229,11 @@
       <form id="teamForm" class="panel pad" style="margin-top:18px;display:flex;flex-direction:column;gap:12px;max-width:760px">
         <p style="margin:0;font-weight:700">판매관리자 지정</p>
         <ol class="muted" style="margin:0;padding-left:18px;font-size:13px;line-height:1.7">
-          <li>Supabase → <b>Authentication → Users → Add user → Create new user</b>에서 이메일·비밀번호를 만들고 <b>Auto Confirm User</b>를 켭니다.</li>
-          <li>아래에 그 이메일을 넣고 <b>지정하기</b>를 누르면 그 계정으로 /admin에 로그인할 수 있어요.</li>
+          <li>Supabase → <b>Authentication → Users → Add user → Create new user</b>에서 이메일 칸에 <b>아이디@<span data-login-domain>jungang.local</span></b> (예: hojung@jungang.local), 비밀번호를 넣고 <b>Auto Confirm User</b>를 켭니다.</li>
+          <li>아래에 아이디(hojung)만 넣고 <b>지정하기</b>를 누르세요. 그 사람은 /admin에서 아이디와 비밀번호로 로그인합니다.</li>
         </ol>
         <div class="grid2">
-          <label class="fld">이메일<input name="email" type="email" required autocomplete="off" placeholder="sales@example.com"></label>
+          <label class="fld">아이디 <small>또는 이메일</small><input name="email" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="hojung"></label>
           <label class="fld">메모 <small>누구인지</small><input name="memo" maxlength="30" placeholder="호정이형"></label>
         </div>
         <label class="fld" style="max-width:260px">등급<select name="role"><option value="sales">판매관리자 (고른 메뉴만)</option><option value="dev">개발자 (전체 + 관리자 계정)</option></select></label>

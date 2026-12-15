@@ -5,6 +5,7 @@ window.SITE_CONFIG = {
   supabaseUrl: 'https://jiwagcuhhhhsykskquem.supabase.co',
   supabaseAnonKey: 'sb_publishable_aWyXTA3PmwiwmT8JdXrDCA_3d5c8qzE',
 
+  loginDomain: 'jungang.local', // 관리자 아이디 로그인용 (아이디@이 주소로 Supabase 계정 생성)
   brand: '중앙센터',
   brandPartner: 'SK렌터카',          // 로고 앞에 "SK렌터카 × 중앙센터"로 표시
   dealerBadge: 'SK렌터카 정식 대리점', // 배너·견적 신청에 작게 강조

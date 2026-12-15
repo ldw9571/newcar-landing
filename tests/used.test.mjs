@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handleUsedSync, tokenOk } from '../netlify/lib/used.mjs';
+import { handleLead } from '../netlify/lib/lead.mjs';
+
+const TOKEN = 'x'.repeat(32);
+const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+function mem() {
+  const rows = new Map(); const files = [];
+  return {
+    rows, files,
+    db: {
+      upsertUsed: async (r) => { const cur = rows.get(r.encar_id) || { id: 'u' + rows.size, photos: [], visible: true }; const n = { ...cur, ...r }; rows.set(r.encar_id, n); return n; },
+      getUsed: async (id) => rows.get(id) || null,
+      patchUsed: async (id, p) => Object.assign(rows.get(id), p),
+      listUsed: async () => [...rows.values()].map((r) => ({ encar_id: r.encar_id, status: r.status }))
+    },
+    storage: { upload: async (b, path) => { files.push(b + '/' + path); return `https://cdn/${b}/${path}`; } }
+  };
+}
+const deps = (m) => ({ token: TOKEN, now: () => Date.parse('2026-12-15T10:00:00Z'), db: m.db, storage: m.storage });
+
+test('토큰이 틀리거나 짧으면 거절', async () => {
+  assert.equal((await handleUsedSync({ action: 'list' }, 'nope', deps(mem()))).status, 401);
+  assert.equal(tokenOk('short', 'short'), false);
+});
+
+test('등록 → 사진 → 판매완료 → 다시 판매중', async () => {
+  const m = mem(); const d = deps(m);
+  let r = await handleUsedSync({ action: 'upsert', car: { encar_id: '41234567', title: '기아 쏘렌토', monthly_fee: '65', mileage: 12000, contents: '줄1\n줄2 https://spam.com' } }, TOKEN, d);
+  assert.equal(r.status, 200);
+  const row = m.rows.get('41234567');
+  assert.equal(row.status, 'sale'); assert.equal(row.monthly_fee, 65); assert.equal(row.contents, '줄1\n줄2 ');
+  assert.equal(row.encar_url, 'https://fem.encar.com/cars/detail/41234567');
+  await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: 2, data: JPG }, TOKEN, d);
+  await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: 1, data: JPG }, TOKEN, d);
+  assert.deepEqual(row.photos, ['https://cdn/used-photos/41234567/001.jpg', 'https://cdn/used-photos/41234567/002.jpg']);
+  assert.equal((await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: 3, data: Buffer.from('nope').toString('base64') }, TOKEN, d)).status, 400);
+  await handleUsedSync({ action: 'status', encar_id: '41234567', status: 'sold' }, TOKEN, d);
+  assert.equal(row.status, 'sold'); assert.ok(row.sold_at);
+  await handleUsedSync({ action: 'upsert', car: { encar_id: '41234567', title: '기아 쏘렌토' } }, TOKEN, d);
+  const again = m.rows.get('41234567');
+  assert.equal(again.status, 'sale'); assert.equal(again.sold_at, null); assert.equal(again.photos.length, 2);
+});
+
+test('사진은 등록 전 차량이면 404, 잘못된 id는 400', async () => {
+  const d = deps(mem());
+  assert.equal((await handleUsedSync({ action: 'photo', encar_id: '41234567', seq: 1, data: JPG }, TOKEN, d)).status, 404);
+  assert.equal((await handleUsedSync({ action: 'upsert', car: { encar_id: '../x' } }, TOKEN, d)).status, 400);
+});
+
+// 신청 종류
+const NOW = Date.parse('2026-12-14T05:00:00Z');
+function leadDeps() {
+  const rows = []; const sent = []; const files = [];
+  return {
+    rows, sent, files,
+    now: () => NOW, salt: 's',
+    db: {
+      getSettings: async () => ({ sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 0, ip_per_hour: 50, daily_cap: 30 }),
+      getCarName: async () => null, getUsedName: async (id) => (id === '33333333-3333-3333-3333-333333333333' ? '현대 그랜저' : null),
+      countByIp: async () => 0, countSentByPhone: async () => 0, countSentSince: async () => 0,
+      insertLead: async (r) => { rows.push({ ...r, id: String(rows.length) }); return rows.at(-1); },
+      updateLead: async (id, p) => Object.assign(rows.find((x) => x.id === id), p)
+    },
+    storage: { upload: async (b, path) => { files.push(b + '/' + path); return path; } },
+    sendSms: async (m) => { sent.push(m); return { ok: true }; }
+  };
+}
+const base = { name: '김민수', phone: '010-1234-5678', agree: true, elapsed_ms: 9000 };
+
+test('셀프견적: 조건이 문자에 들어감, 기본 상담은 새 칸을 안 보냄', async () => {
+  const d = leadDeps();
+  await handleLead({ ...base, kind: 'self', car_name: '쏘렌토', detail: { term: '60개월', deposit: '선수금 10%', monthly: 450000 } }, 'ip', d);
+  assert.equal(d.rows[0].kind, 'self'); assert.equal(d.rows[0].detail.monthly, 450000);
+  assert.match(d.sent[0].text, /^\[셀프견적\] 김민수/);
+  await handleLead({ ...base, phone: '010-2222-3333' }, 'ip', d);
+  assert.equal('kind' in d.rows[1], false); assert.equal('detail' in d.rows[1], false);
+});
+
+test('견적검증: 사진 필수, 비공개 보관함에 저장', async () => {
+  const d = leadDeps();
+  assert.equal((await handleLead({ ...base, kind: 'verify' }, 'ip', d)).status, 400);
+  assert.equal((await handleLead({ ...base, kind: 'verify', files: [{ data: Buffer.from('GIF89a').toString('base64') }] }, 'ip', d)).status, 400);
+  const out = await handleLead({ ...base, kind: 'verify', files: [{ data: JPG }, { data: JPG }] }, 'ip', d);
+  assert.equal(out.status, 200);
+  assert.equal(d.rows[0].attachments.length, 2); assert.match(d.files[0], /^quote-docs\/2026-12-14\//);
+  assert.match(d.sent[0].text, /^\[견적검증\]/);
+});
+
+test('중고렌트 문의: 차량 이름을 DB에서 가져옴', async () => {
+  const d = leadDeps();
+  await handleLead({ ...base, kind: 'used', used_car_id: '33333333-3333-3333-3333-333333333333', car_name: '아무거나' }, 'ip', d);
+  assert.equal(d.rows[0].car_name, '[중고] 현대 그랜저');
+});

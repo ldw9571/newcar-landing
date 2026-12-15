@@ -1,0 +1,37 @@
+<!-- page: verify | title: 견적 검증 | SK렌터카 정식 대리점 중앙센터 | desc: 다른 곳에서 받은 장기렌트 견적서를 올리면 조건을 무료로 비교해 드려요. | modal: 0 -->
+<main id="top">
+<section class="wrap page-head">
+  <p class="eyebrow">견적 검증</p>
+  <h1 class="h1p">받은 견적서, 무료로 확인해 드려요</h1>
+  <p class="lead">다른 곳에서 받은 장기렌트·리스 견적서를 사진으로 올려 주세요. 같은 조건으로 더 나은지 비교해서 연락드려요.</p>
+</section>
+<section class="wrap vf">
+  <div class="vf-info">
+    <h2 class="sq-t">이런 걸 확인해요</h2>
+    <ul class="checks">
+      <li><b>월 납입금</b><span>같은 차·같은 조건에서 적정한 금액인지</span></li>
+      <li><b>선수금 · 보증금</b><span>초기 비용이 과하게 잡혀 있지 않은지</span></li>
+      <li><b>계약 기간 · 약정 주행거리</b><span>초과 주행 비용과 중도 해지 조건</span></li>
+      <li><b>보험 · 정비 포함 범위</b><span>월 납입금에 빠진 항목이 없는지</span></li>
+      <li><b>계약 종료 후 선택지</b><span>인수 가격·반납 조건</span></li>
+    </ul>
+    <p class="note">올려 주신 사진은 상담 목적으로만 보고, 외부에 공개하지 않아요.</p>
+  </div>
+  <form class="lead-form vf-form" data-kind="verify" aria-label="견적서 올리기" novalidate>
+    <input type="hidden" name="customer_type" value="개인">
+    <div class="fld">견적서 사진 (최대 3장)
+      <label class="drop-up" id="vfDrop"><input type="file" id="vfFiles" accept="image/jpeg,image/png,image/webp" multiple><span>📷 눌러서 사진 고르기<br><small>휴대폰으로 찍은 사진도 괜찮아요</small></span></label>
+      <div class="vf-thumbs" id="vfThumbs"></div>
+    </div>
+    <div class="row2">
+      <label class="fld">이름<input name="name" type="text" autocomplete="name" placeholder="홍길동" maxlength="20" required></label>
+      <label class="fld">연락처<input name="phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="010-0000-0000" maxlength="13" required></label>
+    </div>
+    <label class="fld">하고 싶은 말 (선택)<textarea name="memo" maxlength="200" placeholder="예: 선수금 없이 가능한지 궁금해요"></textarea></label>
+    <label class="hp" aria-hidden="true">회사<input name="company" tabindex="-1" autocomplete="off"></label>
+    <label class="agree"><input type="checkbox" name="agree" value="1" required><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label>
+    <button class="btn btn-pt" type="submit">견적서 보내고 검증 받기</button>
+    <p class="form-msg" role="status"></p>
+  </form>
+</section>
+</main>

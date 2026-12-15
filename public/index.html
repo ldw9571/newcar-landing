@@ -16,7 +16,7 @@
 <script src="/js/config.js"></script>
 <script src="/js/site.js" defer></script>
 </head>
-<body>
+<body data-page="home">
 
 <div class="stats" id="stats" hidden>
   <div class="wrap">
@@ -28,10 +28,10 @@
 
 <header class="hdr">
   <div class="wrap hdr-top">
-    <a class="logo" href="#top" aria-label="SK렌터카 정식 대리점 중앙센터 홈"><span class="lg-partner" data-brand-partner>SK렌터카</span><span class="lg-x" aria-hidden="true">×</span><span><b data-brand>중앙센터</b><small data-brand-sub>SK렌터카 정식 대리점</small></span></a>
-    <form class="search" role="search" id="searchForm">
+    <a class="logo" href="/" aria-label="SK렌터카 정식 대리점 중앙센터 홈"><span class="lg-partner" data-brand-partner>SK렌터카</span><span class="lg-x" aria-hidden="true">×</span><span><b data-brand>중앙센터</b><small data-brand-sub>SK렌터카 정식 대리점</small></span></a>
+    <form class="search" role="search" id="searchForm" action="/cars.html">
       <label class="sr-only" for="q">차종 검색</label>
-      <input id="q" type="search" placeholder="타고 싶은 차를 검색해 보세요 (예: 쏘렌토)" autocomplete="off">
+      <input id="q" name="q" type="search" placeholder="타고 싶은 차를 검색해 보세요 (예: 쏘렌토)" autocomplete="off">
       <button type="submit" aria-label="검색"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
     </form>
     <a class="hdr-tel" href="tel:" data-tel-link><span>무료 상담</span><strong data-phone>0000-0000</strong></a>
@@ -39,11 +39,16 @@
   </div>
   <div class="nav-row">
     <nav class="wrap nav" aria-label="주요 메뉴">
-      <a href="#cars"><b>특판 차량</b></a><a href="#process">이용 절차</a><a href="#tv">방송</a><a href="#faq">자주 묻는 질문</a>
-      <a class="req" href="#apply"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>견적 요청</a>
+      <a href="/cars.html"><b>신차 장기렌트</b></a>
+      <a href="/instant.html">즉시출고</a>
+      <a href="/used.html">중고렌트</a>
+      <a href="/self-quote.html">셀프 견적</a>
+      <a href="/verify.html">견적 검증</a>
+      <a href="/#tv">방송</a>
+      <a class="req" href="/apply.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>견적 요청</a>
     </nav>
   </div>
-  <nav class="mnav" id="mnav" aria-label="모바일 메뉴"><a href="#cars">특판 차량</a><a href="#process">이용 절차</a><a href="#tv">방송</a><a href="#faq">자주 묻는 질문</a><a href="#apply">견적 요청</a></nav>
+  <nav class="mnav" id="mnav" aria-label="모바일 메뉴"><a href="/cars.html">신차 장기렌트</a><a href="/instant.html">즉시출고</a><a href="/used.html">중고렌트</a><a href="/self-quote.html">셀프 견적</a><a href="/verify.html">견적 검증</a><a href="/#tv">방송</a><a href="/apply.html">견적 요청</a></nav>
 </header>
 
 <main id="top">
@@ -73,18 +78,21 @@
   </div>
 </section>
 
+<section class="wrap">
+  <div class="quick reveal">
+    <a href="/self-quote.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v6"/></svg></span><strong>셀프 견적</strong><small>조건 골라 월 납입금 바로 확인</small></a>
+    <a href="/instant.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><strong>즉시출고</strong><small>재고 있는 차, 기다림 없이</small></a>
+    <a href="/used.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-1.5-5h-11zM7.5 11l1.5-4h6l1.5 4"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg></span><strong>중고렌트</strong><small>남은 기간만 타는 승계 매물</small></a>
+    <a href="/verify.html"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><strong>견적 검증</strong><small>받은 견적서, 무료로 비교해 드려요</small></a>
+  </div>
+</section>
+
 <section class="wrap sec" id="cars">
   <div class="sec-head reveal">
-    <div><p class="eyebrow">이번 달 특판 · 즉시출고</p><h2 class="h2">지금 바로 탈 수 있는 차</h2></div>
-    <div class="tabs" role="tablist" aria-label="차량 분류">
-      <button class="tab" type="button" role="tab" aria-selected="true" data-cat="전체">전체</button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-cat="국산">국산</button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-cat="수입">수입</button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-cat="전기">전기</button>
-    </div>
+    <div><p class="eyebrow">이번 달 특판</p><h2 class="h2">지금 바로 탈 수 있는 차</h2></div>
+    <a class="more" href="/cars.html">신차 전체 보기 <span aria-hidden="true">→</span></a>
   </div>
-  <p class="muted" id="searchNote" role="status" style="margin:14px 0 0;font-size:14px" hidden></p>
-  <div class="grid-cars" id="carGrid" aria-live="polite"><p class="empty">차량을 불러오는 중입니다…</p></div>
+  <div class="grid-cars" id="carGrid" data-limit="8" aria-live="polite"><p class="empty">차량을 불러오는 중입니다…</p></div>
 </section>
 
 <section class="wrap sec" id="process">
@@ -143,6 +151,7 @@
   </div>
 </section>
 
+
 <section class="wrap sec" id="faq">
   <div class="reveal"><p class="eyebrow">FAQ</p><h2 class="h2">자주 묻는 질문</h2></div>
   <div class="faq">
@@ -166,7 +175,7 @@
   </div>
 </footer>
 
-<div class="mbar"><a class="btn btn-line" href="tel:" data-tel-link>전화하기</a><a class="btn btn-pt" href="#apply">무료 견적 받기</a></div>
+<div class="mbar"><a class="btn btn-line" href="tel:" data-tel-link>전화하기</a><a class="btn btn-pt" href="/apply.html">무료 견적 받기</a></div>
 
 <dialog class="modal" id="carModal" aria-labelledby="mName">
   <button class="m-close" type="button" aria-label="닫기" data-close>×</button>
@@ -191,6 +200,7 @@
         <label class="hp" aria-hidden="true">회사<input name="company" tabindex="-1" autocomplete="off"></label>
         <label class="agree"><input type="checkbox" name="agree" value="1" required><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label>
         <button class="btn btn-pt" type="submit">이 차로 무료 견적 받기</button>
+        <a class="btn btn-line" id="mSelf" href="/self-quote.html">조건 바꿔서 셀프 견적 내기 →</a>
         <p class="form-msg" role="status"></p>
       </form>
     </div>

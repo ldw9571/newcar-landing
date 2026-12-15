@@ -1,6 +1,6 @@
 // POST /api/lead — 상담 신청 받기 + 문자 알림
 import { handleLead } from '../lib/lead.mjs';
-import { supabaseDb, solapiSender } from '../lib/services.mjs';
+import { supabaseDb, supabaseStorage, solapiSender } from '../lib/services.mjs';
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -12,7 +12,7 @@ export default async (req, context) => {
     return json(500, { ok: false, message: '접수 설정이 아직 완료되지 않았습니다. 전화로 문의해 주세요.' });
   }
   const raw = await req.text();
-  if (raw.length > 4000) return json(413, { ok: false, message: '내용이 너무 깁니다.' });
+  if (raw.length > 5_500_000) return json(413, { ok: false, message: '사진 용량이 너무 큽니다. 사진 수를 줄여 주세요.' });
   let body;
   try { body = JSON.parse(raw); } catch { return json(400, { ok: false, message: '잘못된 요청입니다.' }); }
 
@@ -21,6 +21,7 @@ export default async (req, context) => {
       now: () => Date.now(),
       salt: env('IP_HASH_SALT') || 'change-me',
       db: supabaseDb(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY')),
+      storage: supabaseStorage(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY')),
       sendSms: solapiSender({ apiKey: env('SOLAPI_API_KEY'), apiSecret: env('SOLAPI_API_SECRET'), from: env('SOLAPI_SENDER') })
     });
     return json(out.status, out.body);

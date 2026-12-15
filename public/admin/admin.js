@@ -48,6 +48,20 @@ if (live) {
       must(await sb.storage.from('car-images').upload(path, file, { contentType: file.type, upsert: false }));
       return sb.storage.from('car-images').getPublicUrl(path).data.publicUrl;
     },
+    async usedList() { return must(await sb.from('used_cars').select('*').order('sort').order('created_at', { ascending: false }).limit(2000)); },
+    async saveUsed(row) {
+      row.updated_at = new Date().toISOString();
+      if (row.id) return must(await sb.from('used_cars').update(row).eq('id', row.id).select().single());
+      delete row.id; return must(await sb.from('used_cars').insert(row).select().single());
+    },
+    async patchUsed(id, patch) { must(await sb.from('used_cars').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)); },
+    async deleteUsed(id) { must(await sb.from('used_cars').delete().eq('id', id)); },
+    async uploadUsed(file) {
+      const path = `manual/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${file.type === 'image/png' ? 'png' : 'jpg'}`;
+      must(await sb.storage.from('used-photos').upload(path, file, { contentType: file.type, upsert: false }));
+      return sb.storage.from('used-photos').getPublicUrl(path).data.publicUrl;
+    },
+    async docUrls(paths) { const r = must(await sb.storage.from('quote-docs').createSignedUrls(paths, 600)); return r.map((x) => x.signedUrl); },
     async leads(sinceIso) { return must(await sb.from('leads').select('*').gte('created_at', sinceIso).order('created_at', { ascending: false }).limit(1000)); },
     async settings() { return must(await sb.from('settings').select('*').eq('id', 1).single()); },
     async saveSettings(patch) { must(await sb.from('settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1)); }
@@ -63,12 +77,18 @@ if (live) {
     ],
     leads: [
       mk(0.5, '김민수', '01012345678', '개인', 'KIA 쏘렌토 하이브리드', '출고 기간 궁금합니다', 'sent'),
+      { ...mk(1, '정하늘', '01056781234', '개인', 'KIA 쏘렌토 하이브리드', '', 'sent'), kind: 'self', detail: { term: '60개월', deposit: '선수금 10%', mileage: '연 2만km', monthly: 450000 } },
+      { ...mk(2, '오세진', '01067891234', '개인사업자', '상담 후 결정', '다른 곳 견적이 비싼지', 'sent'), kind: 'verify', attachments: ['demo/a.jpg', 'demo/b.jpg'] },
       mk(3, '박지영', '01023456789', '개인사업자', 'TESLA 모델Y', '', 'sent'),
       mk(5, '이정훈', '01034567890', '법인', '상담 후 결정', '법인 차량 3대 견적', 'skipped_dup'),
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
     settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00' },
+    used: [
+      { id: 'u1', encar_id: '41234567', title: '현대 더 뉴 그랜저 2.5 캘리그래피', manufacturer: '현대', model: '그랜저', year_month: '202305', mileage: 18000, fuel: '가솔린', monthly_fee: 69, residual_month: 32, photos: [], status: 'sale', visible: true, encar_url: 'https://fem.encar.com/cars/detail/41234567', contents: '', created_at: new Date(now - 5 * HOUR).toISOString() },
+      { id: 'u2', encar_id: '41234568', title: '기아 쏘렌토 하이브리드 시그니처', manufacturer: '기아', model: '쏘렌토', year_month: '202402', mileage: 9000, fuel: '하이브리드', monthly_fee: 85, residual_month: 44, photos: [], status: 'sold', sold_at: new Date(now - 20 * HOUR).toISOString(), visible: true, encar_url: '', contents: '', created_at: new Date(now - 50 * HOUR).toISOString() }
+    ],
     team: [{ user_id: 'demo', email: 'demo@미리보기', role: 'dev', perms: [], memo: '개발자', created_at: new Date(now - 72 * HOUR).toISOString() }]
   };
   api = {
@@ -84,6 +104,12 @@ if (live) {
     async patchCar(id, patch) { Object.assign(mem.cars.find((c) => c.id === id), patch); },
     async deleteCar(id) { mem.cars = mem.cars.filter((c) => c.id !== id); },
     async upload(file) { return URL.createObjectURL(file); },
+    async usedList() { return [...mem.used]; },
+    async saveUsed(row) { if (row.id) { Object.assign(mem.used.find((u) => u.id === row.id), row); return row; } row.id = crypto.randomUUID(); row.created_at = new Date().toISOString(); mem.used.unshift(row); return row; },
+    async patchUsed(id, p) { Object.assign(mem.used.find((u) => u.id === id), p); },
+    async deleteUsed(id) { mem.used = mem.used.filter((u) => u.id !== id); },
+    async uploadUsed(file) { return URL.createObjectURL(file); },
+    async docUrls(paths) { return paths.map(() => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#EEF1F5"/><text x="300" y="200" text-anchor="middle" font-size="24" fill="#5B677A">미리보기: 견적서 사진 자리</text></svg>')); },
     async leads(since) { return mem.leads.filter((l) => l.created_at >= since); },
     async settings() { return { ...mem.settings }; },
     async saveSettings(p) { Object.assign(mem.settings, p); }
@@ -93,9 +119,9 @@ if (live) {
 /* ---------- 화면 전환 / 로그인 ---------- */
 const state = { role: null, perms: [], cars: [], leads: [], settings: null, range: 'all', editing: null, pickedTheme: null, pendingImage: null };
 
-const VIEWS = ['cars', 'leads', 'sms', 'theme', 'info', 'team'];
-const VIEW_PERM = { cars: 'cars', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', team: '_dev' };
-const PERM_NAME = { cars: '차량 관리', leads: '상담 목록', sms: '문자 설정', design: '사이트 디자인', info: '사이트 정보' };
+const VIEWS = ['cars', 'used', 'leads', 'sms', 'theme', 'info', 'team'];
+const VIEW_PERM = { cars: 'cars', used: 'used', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', team: '_dev' };
+const PERM_NAME = { cars: '신차 관리', used: '중고렌트', leads: '상담 목록', sms: '문자 설정', design: '사이트 디자인', info: '사이트 정보' };
 const ROLE_NAME = { dev: '개발자', sales: '판매관리자' };
 const can = (view) => state.role === 'dev' || state.perms.includes(VIEW_PERM[view]);
 function show(view) {
@@ -104,7 +130,7 @@ function show(view) {
   $$('[data-section]').forEach((s) => s.classList.toggle('hidden', s.dataset.section !== view));
   $$('.side [data-view]').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   history.replaceState(null, '', '#' + view);
-  ({ cars: loadCars, leads: loadLeads, sms: loadSms, theme: loadTheme, info: loadInfo, team: loadTeam })[view]?.().catch((e) => toast('불러오기 실패: ' + e.message));
+  ({ cars: loadCars, used: loadUsed, leads: loadLeads, sms: loadSms, theme: loadTheme, info: loadInfo, team: loadTeam })[view]?.().catch((e) => toast('불러오기 실패: ' + e.message));
 }
 
 async function boot() {
@@ -165,7 +191,7 @@ async function loadCars() {
       <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}<br><small class="muted">${esc([c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
       <td>${esc(c.category)}</td>
       <td class="price">월 ${won(c.monthly_price)}원</td>
-      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}</td>
+      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}</td>
       <td><button class="sw" type="button" role="switch" aria-checked="${c.visible}" aria-label="${esc(c.name)} 홈페이지 노출" data-vis="${esc(c.id)}"></button></td>
       <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm" type="button" data-edit="${esc(c.id)}">수정</button> <button class="btn btn-sm btn-danger" type="button" data-del="${esc(c.id)}">삭제</button></div></td>
     </tr>`).join('');
@@ -194,6 +220,8 @@ function openEditor(c) {
   const v = c || { category: '국산', term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'suv', visible: true };
   for (const k of ['brand', 'name', 'trim', 'category', 'monthly_price', 'term_text', 'deposit_text', 'mileage_text', 'badge', 'body_type']) if (carForm.elements[k]) carForm.elements[k].value = v[k] ?? '';
   carForm.elements.featured.checked = !!v.featured; carForm.elements.visible.checked = v.visible !== false;
+  carForm.elements.instant.checked = !!v.instant; carForm.elements.stock.value = v.stock || '';
+  $('#ptbl').innerHTML = ''; (Array.isArray(v.price_table) ? v.price_table : []).forEach(ptRow);
   showPreview(v.image_url || '', /\.png($|\?)/i.test(v.image_url || '')); resetCut();
   carForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); carForm.elements.name.focus();
 }
@@ -347,9 +375,11 @@ carForm.addEventListener('submit', async (e) => {
       id: state.editing?.id, brand: f.brand.value.trim(), name: f.name.value.trim(), trim: f.trim.value.trim(), category: f.category.value,
       monthly_price: price, term_text: f.term_text.value.trim(), deposit_text: f.deposit_text.value.trim(), mileage_text: f.mileage_text.value.trim(),
       badge: f.badge.value.trim(), body_type: f.body_type.value, featured: f.featured.checked, visible: f.visible.checked,
-      sort: state.editing?.sort ?? ((state.cars.at(-1)?.sort || 0) + 10), image_url: state.editing?.image_url ?? null
+      sort: state.editing?.sort ?? ((state.cars.at(-1)?.sort || 0) + 10), image_url: state.editing?.image_url ?? null,
+      instant: f.instant.checked, stock: Math.max(0, Math.min(999, Number(f.stock.value) || 0)), price_table: readPt()
     };
     if (state.pendingImage) row.image_url = await api.upload(state.pendingImage);
+    if (row.price_table === null) { btn.disabled = false; return; }
     const saved = await api.saveCar(row);
     carForm.classList.add('hidden'); toast('저장했습니다. 홈페이지에 바로 반영돼요'); await loadCars();
   } catch (err) { toast('저장 실패: ' + err.message); }
@@ -357,6 +387,37 @@ carForm.addEventListener('submit', async (e) => {
 });
 
 /* ---------- 상담 목록 ---------- */
+/* ---------- 셀프 견적 조건표 ---------- */
+function ptRow(r = {}) {
+  const d = document.createElement('div'); d.className = 'ptrow';
+  d.innerHTML = `<input list="ptTerms" placeholder="60개월" aria-label="계약 기간" value="${esc(r.term || '')}"><input list="ptDeps" placeholder="선수금 10%" aria-label="선수금·보증금" value="${esc(r.deposit || '')}"><input list="ptMiles" placeholder="연 2만km" aria-label="연 주행거리" value="${esc(r.mileage || '')}"><input inputmode="numeric" placeholder="월 납입금(원)" aria-label="월 납입금" value="${r.monthly ? won(r.monthly) : ''}"><button class="btn btn-sm btn-danger" type="button" aria-label="이 조건 빼기">✕</button>`;
+  $('button', d).addEventListener('click', () => d.remove());
+  $('#ptbl').appendChild(d); return d;
+}
+// 조건표 읽기: 빈 줄은 무시, 금액이 없으면 알려 주고 저장을 멈춤(null)
+function readPt() {
+  const out = [];
+  for (const d of $$('#ptbl .ptrow')) {
+    const [t, dp, m, p] = $$('input', d).map((i) => i.value.trim());
+    if (!t && !dp && !m && !p) continue;
+    const monthly = Number(p.replace(/[^0-9]/g, ''));
+    if (!monthly) { toast('조건표에 월 납입금이 빠진 줄이 있어요'); return null; }
+    out.push({ term: t, deposit: dp, mileage: m, monthly });
+  }
+  return out.slice(0, 60);
+}
+$('#ptAdd').addEventListener('click', () => { const last = $$('#ptbl .ptrow').at(-1); const v = last ? $$('input', last).map((i) => i.value) : []; $('input:last-of-type', ptRow({ term: v[0], deposit: v[1], mileage: v[2] })).focus(); });
+$('#ptPaste').addEventListener('click', () => {
+  const txt = prompt('엑셀에서 4칸(기간 · 선수금 · 주행거리 · 월 납입금)을 줄째 복사해서 붙여넣으세요.\n예) 60개월\t선수금 10%\t연 2만km\t450000');
+  if (!txt) return;
+  let n = 0;
+  txt.split(/\r?\n/).forEach((line) => {
+    const c = line.split(/\t|,(?=\s*\S)/).map((x) => x.trim());
+    if (c.length >= 4 && Number(c[3].replace(/[^0-9]/g, ''))) { ptRow({ term: c[0], deposit: c[1], mileage: c[2], monthly: Number(c[3].replace(/[^0-9]/g, '')) }); n++; }
+  });
+  toast(n ? `조건 ${n}줄을 넣었어요` : '읽을 수 있는 줄이 없어요. 4칸(기간·선수금·주행거리·월 납입금)인지 확인해 주세요');
+});
+
 const SMS_LABEL = { sent: ['발송됨', 'p-ok'], skipped_dup: ['생략 (같은 번호 중복)', 'p-skip'], skipped_cap: ['생략 (하루 상한)', 'p-skip'], blocked_ip: ['차단 (같은 IP 과다)', 'p-bad'], disabled: ['알림 꺼짐', 'p-gray'], failed: ['발송 실패', 'p-bad'], pending: ['처리 중', 'p-gray'] };
 function rangeStart(r) {
   const d0 = kstDayStart();
@@ -374,25 +435,41 @@ async function loadLeads() {
   $('#kpis').innerHTML = [['오늘 신청', n(t0)], ['최근 7일', n(w0)], ['이번 달', n(m0)], ['오늘 막힌 신청 (중복·과다)', blocked]].map(([k, v]) => `<div class="kpi"><small>${k}</small><b>${v}건</b></div>`).join('');
   renderLeads();
 }
+const KIND = { quote: ['상담', ''], self: ['셀프견적', 'k-self'], verify: ['견적검증', 'k-verify'], used: ['중고렌트', 'k-used'] };
+function leadDetail(l) {
+  const d = l.detail || {};
+  if (l.kind === 'self') return [d.term, d.deposit, d.mileage, d.monthly ? `월 ${won(d.monthly)}원` : ''].filter(Boolean).join(' · ');
+  return '';
+}
 function renderLeads() {
   const since = rangeStart(state.range).toISOString();
   const list = state.leads.filter((l) => l.created_at >= since);
   $('#leadRows').innerHTML = list.length ? list.map((l) => {
     const [lab, cls] = SMS_LABEL[l.sms_status] || [l.sms_status, 'p-gray'];
-    return `<tr><td style="white-space:nowrap">${fmtTime(l.created_at)}</td><td><b>${esc(l.name)}</b></td>
+    const [kn, kc] = KIND[l.kind || 'quote'] || KIND.quote;
+    const det = leadDetail(l), att = l.attachments || [];
+    return `<tr><td style="white-space:nowrap">${fmtTime(l.created_at)}</td><td><span class="kind ${kc}">${kn}</span></td><td><b>${esc(l.name)}</b></td>
       <td style="white-space:nowrap"><a href="tel:${esc(l.phone)}" style="font-weight:700">${esc(fmtPhone(l.phone))}</a></td>
-      <td>${esc(l.customer_type)}</td><td>${esc(l.car_name)}</td><td class="muted">${esc(l.memo) || '-'}</td>
+      <td>${esc(l.customer_type)}</td><td>${esc(l.car_name)}${det ? `<br><small class="muted">${esc(det)}</small>` : ''}${att.length ? `<br><button class="btn btn-sm" type="button" data-docs="${esc(l.id)}">견적서 사진 ${att.length}장 보기</button>` : ''}</td><td class="muted">${esc(l.memo) || '-'}</td>
       <td><span class="pill ${cls}" ${l.sms_error ? `title="${esc(l.sms_error)}"` : ''}>${lab}</span></td></tr>`;
-  }).join('') : '<tr><td colspan="7" class="muted" style="padding:40px;text-align:center">이 기간에 들어온 신청이 없습니다.</td></tr>';
+  }).join('') : '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">이 기간에 들어온 신청이 없습니다.</td></tr>';
 }
+$('#leadRows').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-docs]'); if (!b) return;
+  const l = state.leads.find((x) => String(x.id) === b.dataset.docs); if (!l) return;
+  const body = $('#docBody'); body.innerHTML = '<p class="muted">불러오는 중…</p>'; $('#docDlg').showModal();
+  try { const urls = await api.docUrls(l.attachments); body.innerHTML = urls.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="견적서 사진 ${i + 1}"></a>`).join(''); }
+  catch (err) { body.innerHTML = `<p class="muted">사진을 열지 못했어요: ${esc(err.message)}</p>`; }
+});
+$('#docClose').addEventListener('click', () => $('#docDlg').close());
 $('#leadFilters').addEventListener('click', (e) => {
   const b = e.target.closest('[data-range]'); if (!b) return;
   state.range = b.dataset.range; $$('#leadFilters button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); renderLeads();
 });
 $('#csv').addEventListener('click', () => {
   const since = rangeStart(state.range).toISOString();
-  const rows = [['신청시각', '이름', '연락처', '구분', '희망차종', '문의내용', '문자']].concat(
-    state.leads.filter((l) => l.created_at >= since).map((l) => [fmtTime(l.created_at), l.name, fmtPhone(l.phone), l.customer_type, l.car_name, l.memo, (SMS_LABEL[l.sms_status] || [l.sms_status])[0]]));
+  const rows = [['신청시각', '종류', '이름', '연락처', '구분', '희망차종', '조건', '문의내용', '문자']].concat(
+    state.leads.filter((l) => l.created_at >= since).map((l) => [fmtTime(l.created_at), (KIND[l.kind || 'quote'] || KIND.quote)[0], l.name, fmtPhone(l.phone), l.customer_type, l.car_name, leadDetail(l), l.memo, (SMS_LABEL[l.sms_status] || [l.sms_status])[0]]));
   const csv = '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `상담목록_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
@@ -404,6 +481,83 @@ async function refreshTodayCount() {
     const el = $('#todayCnt'); el.textContent = n; el.classList.toggle('hidden', !n);
   } catch {}
 }
+
+/* ---------- 중고렌트 ---------- */
+const usedForm = $('#usedForm');
+state.uf = 'sale';
+const ymText = (v) => (String(v || '').length >= 6 ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : v || '');
+async function loadUsed() {
+  state.used = await api.usedList();
+  const g = { sale: (u) => u.visible && u.status === 'sale', sold: (u) => u.visible && u.status === 'sold', hidden: (u) => !u.visible };
+  $$('[data-ufc]').forEach((el) => { el.textContent = state.used.filter(g[el.dataset.ufc]).length; });
+  const list = state.used.filter(g[state.uf]);
+  $('#usedRows').innerHTML = list.length ? list.map((u) => `
+    <tr class="${u.visible ? '' : 'off'}">
+      <td>${u.photos?.[0] ? `<img class="thumb" src="${esc(u.photos[0])}" alt="">` : '<span class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A94A3">사진 없음</span>'}</td>
+      <td><b>${esc(u.title)}</b><br><small class="muted">${esc([ymText(u.year_month), u.mileage != null ? won(u.mileage) + 'km' : '', u.fuel, u.photos?.length ? `사진 ${u.photos.length}장` : ''].filter(Boolean).join(' · '))}</small>${u.encar_url ? `<br><a class="muted" style="font-size:12px" href="${esc(u.encar_url)}" target="_blank" rel="noopener">엔카 ↗</a>` : ''}${u.encar_id ? ' <span class="pill p-gray">자동</span>' : ''}</td>
+      <td class="price">${u.monthly_fee ? `월 ${won(u.monthly_fee)}만원` : '-'}</td>
+      <td>${u.residual_month ? u.residual_month + '개월' : '-'}</td>
+      <td>${u.status === 'sold' ? `<span class="pill p-bad">판매완료</span>${u.sold_at ? `<br><small class="muted">${fmtTime(u.sold_at)}</small>` : ''}` : '<span class="pill p-ok">판매중</span>'}</td>
+      <td><button class="sw" type="button" role="switch" aria-checked="${u.visible}" aria-label="${esc(u.title)} 홈페이지 노출" data-uvis="${esc(u.id)}"></button></td>
+      <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm" type="button" data-uedit="${esc(u.id)}">수정</button><button class="btn btn-sm" type="button" data-ustat="${esc(u.id)}">${u.status === 'sold' ? '판매중으로' : '판매완료로'}</button><button class="btn btn-sm btn-danger" type="button" data-udel="${esc(u.id)}">삭제</button></div></td>
+    </tr>`).join('') : `<tr><td colspan="7" class="muted" style="padding:40px;text-align:center">${{ sale: '판매중인 매물이 없어요. 엔카 수집기 연결 후 새 매물이 자동으로 올라와요.', sold: '판매완료된 매물이 없어요.', hidden: '숨긴 매물이 없어요.' }[state.uf]}</td></tr>`;
+}
+$('#usedFilters').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-uf]'); if (!b) return;
+  state.uf = b.dataset.uf; $$('#usedFilters button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); loadUsed().catch((err) => toast(err.message));
+});
+$('#usedRows').addEventListener('click', async (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  const u = state.used.find((x) => x.id === (t.dataset.uvis || t.dataset.uedit || t.dataset.ustat || t.dataset.udel));
+  if (!u) return;
+  try {
+    if (t.dataset.uedit) return openUsed(u);
+    if (t.dataset.uvis) { await api.patchUsed(u.id, { visible: !u.visible }); toast(u.visible ? '홈페이지에서 숨겼어요' : '홈페이지에 노출해요'); }
+    if (t.dataset.ustat) { const st = u.status === 'sold' ? 'sale' : 'sold'; await api.patchUsed(u.id, { status: st, sold_at: st === 'sold' ? new Date().toISOString() : null }); toast(st === 'sold' ? '판매완료로 옮겼어요' : '판매중으로 되돌렸어요'); }
+    if (t.dataset.udel) {
+      if (!confirm(`${u.title}을(를) 삭제할까요?${u.encar_id ? '\n엔카에 아직 판매중이면 수집기가 다시 올릴 수 있어요. 홈페이지에서 빼려면 "노출"을 끄는 걸 추천해요.' : ''}`)) return;
+      await api.deleteUsed(u.id); toast('삭제했어요');
+    }
+    await loadUsed();
+  } catch (err) { toast('저장 실패: ' + err.message + (/used_cars|schema cache|relation/i.test(err.message) ? ' — Supabase에서 supabase/009_pages_used.sql을 먼저 실행해 주세요' : '')); }
+});
+const U_KEYS = ['title', 'manufacturer', 'model', 'year_month', 'mileage', 'fuel', 'color', 'monthly_fee', 'residual_month', 'deposit_price', 'advance_price', 'one_line', 'contents', 'encar_url'];
+const U_NUM = ['mileage', 'monthly_fee', 'residual_month', 'deposit_price', 'advance_price'];
+function paintUPhotos() {
+  $('#uPhotos').innerHTML = state.uPhotos.map((p, i) => `<figure class="${i ? '' : 'first'}"><img src="${esc(p)}" alt=""><button type="button" data-uph="${i}" aria-label="사진 ${i + 1} 빼기">×</button></figure>`).join('');
+}
+function openUsed(u) {
+  state.uEditing = u || null; state.uPhotos = [...(u?.photos || [])];
+  usedForm.reset(); usedForm.classList.remove('hidden');
+  $('#usedFormTitle').textContent = u ? '중고렌트 수정' : '중고렌트 직접 등록';
+  U_KEYS.forEach((k) => { usedForm.elements[k].value = u?.[k] ?? ''; });
+  usedForm.elements.visible.checked = u ? u.visible !== false : true;
+  paintUPhotos(); usedForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); usedForm.elements.title.focus();
+}
+$('#newUsed').addEventListener('click', () => openUsed(null));
+$('#cancelUsed').addEventListener('click', () => usedForm.classList.add('hidden'));
+$('#uPhotos').addEventListener('click', (e) => { const b = e.target.closest('[data-uph]'); if (!b) return; state.uPhotos.splice(Number(b.dataset.uph), 1); paintUPhotos(); });
+$('#uPhotoIn').addEventListener('change', async (e) => {
+  const files = [...e.target.files].slice(0, 30); e.target.value = '';
+  for (const f of files) {
+    try { const small = await shrink(f); state.uPhotos.push(await api.uploadUsed(small)); paintUPhotos(); }
+    catch (err) { toast('사진 올리기 실패: ' + err.message); }
+  }
+});
+usedForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = usedForm.elements, row = { id: state.uEditing?.id };
+  U_KEYS.forEach((k) => { const v = f[k].value.trim(); row[k] = U_NUM.includes(k) ? (v === '' ? null : Number(v.replace(/[^0-9]/g, '')) || 0) : v; });
+  row.year_month = String(row.year_month || '').replace(/[^0-9]/g, '').slice(0, 6);
+  if (!row.title) return toast('차량 제목을 넣어 주세요');
+  if (row.encar_url && !/^https:\/\//.test(row.encar_url)) return toast('엔카 주소는 https://로 시작해야 해요');
+  row.photos = state.uPhotos; row.visible = f.visible.checked;
+  if (!state.uEditing) { row.status = 'sale'; row.sort = 100; }
+  const btn = $('button[type="submit"]', usedForm); btn.disabled = true;
+  try { await api.saveUsed(row); usedForm.classList.add('hidden'); toast('저장했어요. 홈페이지 중고렌트에 바로 반영돼요'); await loadUsed(); }
+  catch (err) { toast('저장 실패: ' + err.message + (/used_cars|schema cache|relation/i.test(err.message) ? ' — Supabase에서 supabase/009_pages_used.sql을 먼저 실행해 주세요' : '')); }
+  finally { btn.disabled = false; }
+});
 
 /* ---------- 문자 설정 ---------- */
 const smsForm = $('#smsForm');

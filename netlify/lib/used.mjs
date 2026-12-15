@@ -1,0 +1,75 @@
+// 중고렌트 동기화: 홈서버 엔카 수집기 → 사이트 (토큰으로만 호출 가능)
+import { timingSafeEqual } from 'node:crypto';
+import { clean, decodeImage } from './lead.mjs';
+
+const ID = /^[0-9]{5,12}$/;
+const int = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
+
+export function tokenOk(given, expected) {
+  if (!expected || expected.length < 16 || typeof given !== 'string') return false;
+  const a = Buffer.from(given), b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function carRow(c) {
+  return {
+    encar_id: String(c.encar_id),
+    title: clean(c.title, 80),
+    manufacturer: clean(c.manufacturer, 30), model: clean(c.model, 40), grade: clean(c.grade, 60),
+    year_month: clean(c.year_month, 6).replace(/[^0-9]/g, ''),
+    mileage: int(c.mileage), fuel: clean(c.fuel, 20), color: clean(c.color, 20),
+    monthly_fee: int(c.monthly_fee), residual_month: int(c.residual_month),
+    deposit_price: int(c.deposit_price), advance_price: int(c.advance_price),
+    one_line: clean(c.one_line, 120),
+    // 소개글은 줄바꿈을 살림 (제어문자·링크만 제거)
+    contents: String(c.contents ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/https?:\/\/\S+/gi, '').slice(0, 5000),
+    encar_url: `https://fem.encar.com/cars/detail/${String(c.encar_id)}`
+  };
+}
+
+/**
+ * actions
+ *  upsert  {car:{encar_id,...}}             차량 정보 등록·수정 (판매중으로)
+ *  photo   {encar_id, seq, data(base64)}     사진 1장 올리기 (seq 순서로 정렬)
+ *  status  {encar_id, status:'sold'|'sale'}  판매완료 / 다시 판매중
+ *  list    {}                                사이트에 있는 엔카 차량 목록
+ */
+export async function handleUsedSync(body, token, deps) {
+  if (!tokenOk(token, deps.token)) return { status: 401, body: { ok: false, error: 'unauthorized' } };
+  if (!body || typeof body !== 'object') return { status: 400, body: { ok: false, error: 'bad body' } };
+  const now = new Date(deps.now()).toISOString();
+
+  if (body.action === 'list') return { status: 200, body: { ok: true, cars: await deps.db.listUsed() } };
+
+  const encarId = String(body.encar_id ?? body.car?.encar_id ?? '');
+  if (!ID.test(encarId)) return { status: 400, body: { ok: false, error: 'encar_id' } };
+
+  if (body.action === 'upsert') {
+    const row = { ...carRow({ ...body.car, encar_id: encarId }), status: 'sale', sold_at: null, updated_at: now };
+    const out = await deps.db.upsertUsed(row);
+    return { status: 200, body: { ok: true, id: out?.id } };
+  }
+
+  if (body.action === 'photo') {
+    const seq = int(body.seq);
+    if (seq === null || seq < 0 || seq > 99) return { status: 400, body: { ok: false, error: 'seq' } };
+    const img = decodeImage({ data: body.data });
+    if (!img) return { status: 400, body: { ok: false, error: 'image' } };
+    const car = await deps.db.getUsed(encarId);
+    if (!car) return { status: 404, body: { ok: false, error: 'upsert first' } };
+    const url = await deps.storage.upload('used-photos', `${encarId}/${String(seq).padStart(3, '0')}.${img.ext}`, img.buf, img.type);
+    const photos = [...new Set([...(body.reset ? [] : car.photos || []), url])].sort();
+    await deps.db.patchUsed(encarId, { photos, updated_at: now });
+    return { status: 200, body: { ok: true, photos: photos.length } };
+  }
+
+  if (body.action === 'status') {
+    const st = body.status === 'sold' ? 'sold' : body.status === 'sale' ? 'sale' : null;
+    if (!st) return { status: 400, body: { ok: false, error: 'status' } };
+    const car = await deps.db.getUsed(encarId);
+    if (!car) return { status: 200, body: { ok: true, skipped: true } };
+    if (car.status !== st) await deps.db.patchUsed(encarId, { status: st, sold_at: st === 'sold' ? now : null, updated_at: now });
+    return { status: 200, body: { ok: true } };
+  }
+  return { status: 400, body: { ok: false, error: 'action' } };
+}

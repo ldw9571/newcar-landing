@@ -1,6 +1,24 @@
 // 실제 Supabase(REST)와 솔라피 연결
 import { createHmac, randomBytes } from 'node:crypto';
 
+// Supabase 보관함(Storage) 올리기 — 같은 경로면 덮어씀
+export function supabaseStorage(url, serviceKey, fetchImpl = fetch) {
+  const base = url.replace(/\/$/, '') + '/storage/v1/';
+  const headers = { apikey: serviceKey };
+  if (!String(serviceKey).startsWith('sb_')) headers.Authorization = `Bearer ${serviceKey}`;
+  return {
+    async upload(bucket, path, bytes, contentType) {
+      const r = await fetchImpl(`${base}object/${bucket}/${path}`, { method: 'POST', headers: { ...headers, 'Content-Type': contentType, 'x-upsert': 'true', 'Cache-Control': 'max-age=31536000' }, body: bytes });
+      if (!r.ok) throw new Error(`Storage ${r.status}: ${(await r.text()).slice(0, 200)}`);
+      return `${base}object/public/${bucket}/${path}`;
+    },
+    async remove(bucket, paths) {
+      if (!paths.length) return;
+      await fetchImpl(`${base}object/${bucket}`, { method: 'DELETE', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: paths }) });
+    }
+  };
+}
+
 export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
   const base = url.replace(/\/$/, '') + '/rest/v1/';
   // 새 키(sb_secret_…)는 apikey 헤더만, 예전 service_role(JWT)은 Authorization도 함께 보냄
@@ -28,6 +46,27 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
       const r = await req(`cars?id=eq.${q(id)}&select=brand,name`);
       const [row] = await r.json();
       return row ? `${row.brand ? row.brand + ' ' : ''}${row.name}` : null;
+    },
+    async getUsedName(id) {
+      const r = await req(`used_cars?id=eq.${q(id)}&select=title`);
+      const [row] = await r.json();
+      return row ? row.title : null;
+    },
+    // 중고렌트 (수집기 연동)
+    async upsertUsed(row) {
+      const r = await req('used_cars?on_conflict=encar_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
+      const [out] = await r.json(); return out;
+    },
+    async getUsed(encarId) {
+      const r = await req(`used_cars?encar_id=eq.${q(encarId)}&select=*`);
+      const [row] = await r.json(); return row || null;
+    },
+    async patchUsed(encarId, patch) {
+      await req(`used_cars?encar_id=eq.${q(encarId)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+    },
+    async listUsed() {
+      const r = await req('used_cars?select=encar_id,status,photos&encar_id=not.is.null&limit=2000');
+      return r.json();
     },
     countByIp: (hash, since) => count(`ip_hash=eq.${q(hash)}&created_at=gte.${q(since)}`),
     countSentByPhone: (phone, since) => count(`phone=eq.${q(phone)}&sms_status=eq.sent&created_at=gte.${q(since)}`),

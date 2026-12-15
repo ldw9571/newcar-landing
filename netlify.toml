@@ -11,6 +11,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/used-sync"
+  to = "/.netlify/functions/used-sync"
+  status = 200
+
+[[redirects]]
   from = "/admin"
   to = "/admin/index.html"
   status = 200

@@ -27,7 +27,8 @@
 <div class="app hidden" id="appView">
   <nav class="side" aria-label="관리자 메뉴">
     <p class="brand"><span data-brand>중앙센터</span> 관리자<small>신차렌트 홈페이지</small></p>
-    <button type="button" data-view="cars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.5-4h5L16 11"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>차량 관리</button>
+    <button type="button" data-view="cars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.5-4h5L16 11"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>신차 관리</button>
+    <button type="button" data-view="used"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-1.5-5h-11zM7.5 11l1.5-4h6l1.5 4"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/><path d="M3 5h4"/></svg>중고렌트</button>
     <button type="button" data-view="leads"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>상담 목록<span class="cnt hidden" id="todayCnt"></span></button>
     <button type="button" data-view="sms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>문자 설정</button>
     <button type="button" data-view="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>사이트 디자인</button>
@@ -45,7 +46,7 @@
 
     <!-- 차량 관리 -->
     <section data-section="cars">
-      <div class="head"><div><h1>차량 관리</h1><p>여기서 등록한 차량이 홈페이지 "특판 차량"에 바로 나옵니다.</p></div><button class="btn btn-accent" type="button" id="newCar">＋ 차량 등록</button></div>
+      <div class="head"><div><h1>신차 관리</h1><p>여기서 등록한 차량이 홈페이지 "신차 장기렌트"·"즉시출고"·"셀프 견적"에 바로 나옵니다.</p></div><button class="btn btn-accent" type="button" id="newCar">＋ 차량 등록</button></div>
       <div class="cars-layout">
         <div class="panel tbl-wrap">
           <table><thead><tr><th>순서</th><th>사진</th><th>차량</th><th>분류</th><th>월 납입금</th><th>표시</th><th>노출</th><th></th></tr></thead><tbody id="carRows"></tbody></table>
@@ -64,6 +65,17 @@
             <label class="fld">연 주행거리<input name="mileage_text" placeholder="연 2만km" maxlength="20"></label>
           </div>
           <label class="fld">선수금 조건 <small>카드에 작게 표시돼요</small><input name="deposit_text" placeholder="선수금 10%" maxlength="30"></label>
+          <div class="grid2">
+            <label class="chk" style="align-self:end"><input type="checkbox" name="instant">즉시출고 차량 <small class="muted">(즉시출고 페이지에 나와요)</small></label>
+            <label class="fld">즉시출고 대수 <small>0이면 숫자 없이 표시</small><input name="stock" type="number" min="0" max="999" inputmode="numeric" placeholder="0"></label>
+          </div>
+          <div class="fld">셀프 견적 조건표 <small>조건별 월 납입금. 비워 두면 위 대표 조건 하나만 보여요</small>
+            <div class="ptbl" id="ptbl"></div>
+            <datalist id="ptTerms"><option value="36개월"><option value="48개월"><option value="60개월"></datalist>
+            <datalist id="ptDeps"><option value="선수금 0%"><option value="선수금 10%"><option value="선수금 20%"><option value="선수금 30%"><option value="보증금 30%"></datalist>
+            <datalist id="ptMiles"><option value="연 1만km"><option value="연 2만km"><option value="연 3만km"><option value="무제한"></datalist>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" type="button" id="ptAdd">＋ 조건 추가</button><button class="btn btn-sm" type="button" id="ptPaste">엑셀에서 붙여넣기</button></div>
+          </div>
           <div class="grid2">
             <label class="fld">표시 배지<input name="badge" list="badges" placeholder="특판" maxlength="10"><datalist id="badges"><option value="특판"><option value="즉시출고"><option value="전기차"><option value="인기"></datalist></label>
             <label class="fld">사진 없을 때 그림<select name="body_type"><option value="suv">SUV</option><option value="sedan">세단</option></select></label>
@@ -90,6 +102,40 @@
       </div>
     </section>
 
+    <!-- 중고렌트 -->
+    <section data-section="used" class="hidden">
+      <div class="head"><div><h1>중고렌트</h1><p>엔카 수집기가 형님 매물을 자동으로 올리고, 엔카에서 판매가 끝나면 판매완료로 옮겨요. 여기서 숨기거나 직접 고칠 수 있어요.</p></div><button class="btn btn-accent" type="button" id="newUsed">＋ 직접 등록</button></div>
+      <div class="filters" id="usedFilters" role="group" aria-label="상태"><button class="btn btn-sm" type="button" aria-pressed="true" data-uf="sale">판매중 <span data-ufc="sale"></span></button><button class="btn btn-sm" type="button" aria-pressed="false" data-uf="sold">판매완료 <span data-ufc="sold"></span></button><button class="btn btn-sm" type="button" aria-pressed="false" data-uf="hidden">숨김 <span data-ufc="hidden"></span></button></div>
+      <div class="cars-layout">
+        <div class="panel tbl-wrap"><table><thead><tr><th>사진</th><th>차량</th><th>월 납입금</th><th>남은 기간</th><th>상태</th><th>노출</th><th></th></tr></thead><tbody id="usedRows"></tbody></table></div>
+        <form class="panel editor hidden" id="usedForm">
+          <h2 id="usedFormTitle">중고렌트 등록</h2>
+          <label class="fld">차량 제목 *<input name="title" required maxlength="80" placeholder="현대 더 뉴 그랜저 2.5 캘리그래피"></label>
+          <div class="grid2">
+            <label class="fld">제조사<input name="manufacturer" maxlength="30" placeholder="현대"></label>
+            <label class="fld">모델<input name="model" maxlength="40" placeholder="그랜저"></label>
+            <label class="fld">연식 <small>예: 202305</small><input name="year_month" maxlength="6" inputmode="numeric" placeholder="202305"></label>
+            <label class="fld">주행거리 (km)<input name="mileage" inputmode="numeric" placeholder="18000"></label>
+            <label class="fld">연료<input name="fuel" maxlength="20" placeholder="가솔린"></label>
+            <label class="fld">색상<input name="color" maxlength="20" placeholder="흰색"></label>
+            <label class="fld">월 납입금 (만원) *<input name="monthly_fee" inputmode="numeric" placeholder="69"></label>
+            <label class="fld">남은 기간 (개월)<input name="residual_month" inputmode="numeric" placeholder="32"></label>
+            <label class="fld">보증금 (만원)<input name="deposit_price" inputmode="numeric" placeholder="0"></label>
+            <label class="fld">선납금 (만원)<input name="advance_price" inputmode="numeric" placeholder="0"></label>
+          </div>
+          <label class="fld">한 줄 소개<input name="one_line" maxlength="120"></label>
+          <label class="fld">소개글<textarea name="contents" rows="6" maxlength="5000"></textarea></label>
+          <label class="fld">엔카 주소 <small>있으면 "엔카에서 보기" 링크가 생겨요</small><input name="encar_url" type="url" placeholder="https://fem.encar.com/cars/detail/..."></label>
+          <div class="fld">사진 <small>첫 사진이 대표 사진이에요</small>
+            <div class="uphotos" id="uPhotos"></div>
+            <input type="file" id="uPhotoIn" accept="image/jpeg,image/png,image/webp" multiple>
+          </div>
+          <label class="chk"><input type="checkbox" name="visible" checked>홈페이지에 노출</label>
+          <div style="display:flex;gap:8px;margin-top:4px"><button class="btn btn-primary" type="submit" style="flex:1">저장하기</button><button class="btn" type="button" id="cancelUsed">취소</button></div>
+        </form>
+      </div>
+    </section>
+
     <!-- 상담 목록 -->
     <section data-section="leads" class="hidden">
       <div class="head"><div><h1>상담 목록</h1><p>홈페이지로 들어온 신청이 모두 쌓입니다. 문자가 안 간 신청도 여기엔 남아요.</p></div><button class="btn" type="button" id="csv">엑셀(CSV)로 받기</button></div>
@@ -100,7 +146,7 @@
         <button class="btn btn-sm" type="button" data-range="week" aria-pressed="false">최근 7일</button>
         <button class="btn btn-sm" type="button" data-range="month" aria-pressed="false">이번 달</button>
       </div>
-      <div class="panel tbl-wrap"><table><thead><tr><th>신청 시각</th><th>이름</th><th>연락처</th><th>구분</th><th>희망 차종</th><th>문의 내용</th><th>문자 알림</th></tr></thead><tbody id="leadRows"></tbody></table></div>
+      <div class="panel tbl-wrap"><table><thead><tr><th>신청 시각</th><th>종류</th><th>이름</th><th>연락처</th><th>구분</th><th>희망 차종 · 조건</th><th>문의 내용</th><th>문자 알림</th></tr></thead><tbody id="leadRows"></tbody></table></div>
     </section>
 
     <!-- 문자 설정 -->
@@ -258,6 +304,7 @@
     </section>
   </main>
 </div>
+<dialog id="docDlg" class="pw-dlg doc-dlg" aria-labelledby="docTitle"><h2 id="docTitle" style="margin:0 0 10px;font-size:18px">견적서 사진</h2><div id="docBody" class="doc-body"></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" type="button" id="docClose">닫기</button></div></dialog>
 <dialog id="pwDlg" class="pw-dlg" aria-labelledby="pwTitle">
   <form id="pwForm" method="dialog">
     <h2 id="pwTitle" style="margin:0 0 4px;font-size:18px">비밀번호 변경</h2>

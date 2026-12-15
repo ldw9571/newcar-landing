@@ -2,6 +2,8 @@
 import { createHash } from 'node:crypto';
 
 export const CUSTOMER_TYPES = ['개인', '개인사업자', '법인'];
+export const KINDS = { quote: '상담', self: '셀프견적', verify: '견적검증', used: '중고렌트' };
+const MAX_FILES = 3, MAX_FILE_BYTES = 3 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOUR = 3600 * 1000;
 const MIN_FILL_MS = 3000;
@@ -28,15 +30,38 @@ export function kstDayStart(nowMs) {
 // 문자 바이트 수 (한글 2, 그 외 1) — 90바이트 넘으면 장문(LMS)으로 과금됨
 export function smsBytes(s) { let n = 0; for (const ch of s) n += ch.charCodeAt(0) > 127 ? 2 : 1; return n; }
 
+function detailText(lead) {
+  const d = lead.detail || {};
+  if (lead.kind === 'self') return [d.term, d.deposit, d.mileage, d.monthly ? `월 ${Number(d.monthly).toLocaleString('ko-KR')}원` : ''].filter(Boolean).join(' · ');
+  if (lead.kind === 'verify') return `견적서 사진 ${lead.attachments?.length || 0}장`;
+  return '';
+}
+
 export function buildSmsText(lead, format) {
   const tel = fmtPhone(lead.phone);
+  const tag = KINDS[lead.kind] || '상담';
+  const det = detailText(lead);
   if (format === 'long') {
-    return ['[상담신청]', `이름: ${lead.name}`, `연락처: ${tel}`, `구분: ${lead.customer_type}`, `차종: ${lead.car_name}`, lead.memo ? `문의: ${lead.memo}` : ''].filter(Boolean).join('\n');
+    return [`[${tag}신청]`, `이름: ${lead.name}`, `연락처: ${tel}`, `구분: ${lead.customer_type}`, `차종: ${lead.car_name}`, det ? `조건: ${det}` : '', lead.memo ? `문의: ${lead.memo}` : ''].filter(Boolean).join('\n');
   }
   let car = lead.car_name === '상담 후 결정' ? '' : lead.car_name;
-  let text = `[상담] ${lead.name} ${tel} ${car}`.trim();
-  while (smsBytes(text) > 90 && car.length) { car = car.slice(0, -1); text = `[상담] ${lead.name} ${tel} ${car}`.trim(); }
+  const mk = () => `[${tag}] ${lead.name} ${tel} ${car}`.trim();
+  let text = mk();
+  while (smsBytes(text) > 90 && car.length) { car = car.slice(0, -1); text = mk(); }
   return text;
+}
+
+// 견적서 사진: base64 → 바이트, 형식(jpg/png/webp)을 파일 앞부분으로 확인
+export function decodeImage(f) {
+  if (!f || typeof f.data !== 'string') return null;
+  const b64 = f.data.replace(/^data:[^,]*,/, '');
+  if (b64.length > MAX_FILE_BYTES * 1.4) return null;
+  const buf = Buffer.from(b64, 'base64');
+  if (!buf.length || buf.length > MAX_FILE_BYTES) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8) return { buf, type: 'image/jpeg', ext: 'jpg' };
+  if (buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG') return { buf, type: 'image/png', ext: 'png' };
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return { buf, type: 'image/webp', ext: 'webp' };
+  return null;
 }
 
 export function validate(body) {
@@ -47,7 +72,20 @@ export function validate(body) {
   if (body.agree !== true) return { error: '개인정보 수집·이용에 동의해 주세요.' };
   const customer_type = CUSTOMER_TYPES.includes(body.customer_type) ? body.customer_type : '개인';
   const car_id = UUID.test(String(body.car_id || '')) ? String(body.car_id) : null;
-  return { lead: { name, phone, customer_type, car_id, car_name: clean(body.car_name, 40) || '상담 후 결정', memo: clean(body.memo, 200) } };
+  const kind = KINDS[body.kind] ? body.kind : 'quote';
+  const used_car_id = kind === 'used' && UUID.test(String(body.used_car_id || '')) ? String(body.used_car_id) : null;
+  let detail = {};
+  if (kind === 'self' && body.detail && typeof body.detail === 'object') {
+    detail = { term: clean(body.detail.term, 20), deposit: clean(body.detail.deposit, 30), mileage: clean(body.detail.mileage, 20) };
+    const m = Number(body.detail.monthly); if (Number.isFinite(m) && m > 0 && m < 1e8) detail.monthly = Math.round(m);
+  }
+  let files = [];
+  if (kind === 'verify') {
+    files = (Array.isArray(body.files) ? body.files : []).slice(0, MAX_FILES).map(decodeImage);
+    if (!files.length) return { error: '견적서 사진을 1장 이상 올려 주세요.' };
+    if (files.some((f) => !f)) return { error: '사진은 jpg·png 형식, 3MB 이하로 올려 주세요.' };
+  }
+  return { lead: { kind, name, phone, customer_type, car_id, used_car_id, detail, car_name: clean(body.car_name, 40) || '상담 후 결정', memo: clean(body.memo, 200) }, files };
 }
 
 // 한국 날짜 'YYYY-MM-DD'
@@ -78,6 +116,14 @@ async function notify(type, s, deps, now, extra) {
  * }
  * 반환: { status, body }
  */
+// DB에 넣을 행: 기본 상담이면 새 칸(009 SQL)을 빼서, SQL을 아직 안 돌린 DB에서도 동작
+function rowOf(lead) {
+  const r = { ...lead };
+  if (r.kind === 'quote') { delete r.kind; delete r.detail; delete r.attachments; delete r.used_car_id; }
+  else { if (!r.used_car_id) delete r.used_car_id; if (!r.attachments?.length) delete r.attachments; }
+  return r;
+}
+
 export async function handleLead(body, ip, deps) {
   if (!body || typeof body !== 'object') return { status: 400, body: { ok: false, message: '잘못된 요청입니다.' } };
 
@@ -96,7 +142,7 @@ export async function handleLead(body, ip, deps) {
   const ipCount = await deps.db.countByIp(ip_hash, new Date(now - HOUR).toISOString());
   if (ipCount >= s.ip_per_hour) {
     // 기록은 상한의 3배까지만 남김 (DB가 장난 신청으로 가득 차지 않게)
-    if (ipCount < s.ip_per_hour * 3) await deps.db.insertLead({ ...lead, ip_hash, sms_status: 'blocked_ip' });
+    if (ipCount < s.ip_per_hour * 3) await deps.db.insertLead({ ...rowOf(lead), ip_hash, sms_status: 'blocked_ip' });
     await notify('blocked_ip', s, deps, now);
     return { status: 429, body: { ok: false, message: '신청이 너무 많습니다. 잠시 후 다시 시도하시거나 전화로 문의해 주세요.' } };
   }
@@ -105,9 +151,24 @@ export async function handleLead(body, ip, deps) {
     const realName = await deps.db.getCarName(lead.car_id);
     if (realName) lead.car_name = realName; else lead.car_id = null;
   }
+  if (lead.used_car_id && deps.db.getUsedName) {
+    const usedName = await deps.db.getUsedName(lead.used_car_id);
+    if (usedName) lead.car_name = '[중고] ' + usedName; else lead.used_car_id = null;
+  }
+  // 견적서 사진은 비공개 보관함에 먼저 올림 (실패해도 신청은 받음)
+  lead.attachments = [];
+  if (v.files?.length && deps.storage) {
+    const day = kstDate(now);
+    for (const f of v.files) {
+      const path = `${day}/${ip_hash.slice(0, 8)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${f.ext}`;
+      try { await deps.storage.upload('quote-docs', path, f.buf, f.type); lead.attachments.push(path); }
+      catch (e) { console.error('upload failed', e && e.message); }
+    }
+    if (!lead.attachments.length) lead.memo = (lead.memo + ' (견적서 사진 저장 실패 — 전화로 받아 주세요)').trim();
+  }
 
   // 먼저 저장 → 문자 실패해도 신청은 남음
-  const saved = await deps.db.insertLead({ ...lead, ip_hash, sms_status: 'pending' });
+  const saved = await deps.db.insertLead({ ...rowOf(lead), ip_hash, sms_status: 'pending' });
 
   let sms_status, sms_error = null;
   const recipients = (s.sms_recipients || []).map(normPhone).filter((p) => /^01\d{8,9}$|^0\d{8,10}$/.test(p));

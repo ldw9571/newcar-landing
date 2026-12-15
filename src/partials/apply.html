@@ -1,0 +1,26 @@
+<section class="wrap sec" id="apply">
+  <div class="apply reveal">
+    <svg class="glow" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="M-20 240 C 300 160, 600 300, 900 180 S 1200 120, 1240 100"/><path class="b" d="M-20 270 C 320 200, 620 320, 920 210 S 1200 160, 1240 140"/></svg>
+    <div class="apply-txt">
+      <p class="k"><span class="dealer on-dark-dealer"><i aria-hidden="true">✓</i><span data-dealer>SK렌터카 정식 대리점</span></span> 무료 견적</p>
+      <h2>원하는 차, 월 얼마인지<br>바로 알려드려요</h2>
+      <p>남겨주시면 담당자가 직접 연락드립니다.</p>
+      <a class="tel" href="tel:" data-tel-link><span data-phone>0000-0000</span></a>
+    </div>
+    <form class="apply-form lead-form on-dark" aria-label="견적 신청" novalidate>
+      <label class="fld">이름<input name="name" type="text" autocomplete="name" placeholder="홍길동" maxlength="20" required></label>
+      <label class="fld">연락처<input name="phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="010-0000-0000" maxlength="13" required></label>
+      <label class="fld">희망 차종<select name="car" data-car-select><option value="">상담 후 결정</option></select></label>
+      <fieldset class="seg wide"><legend>고객 구분</legend>
+        <div><button type="button" aria-pressed="true" data-type="개인">개인</button><button type="button" aria-pressed="false" data-type="개인사업자">개인사업자</button><button type="button" aria-pressed="false" data-type="법인">법인</button></div>
+      </fieldset>
+      <input type="hidden" name="customer_type" value="개인">
+      <label class="fld wide">문의 내용 (선택)<textarea name="memo" maxlength="200" placeholder="원하는 조건이나 궁금한 점을 적어주세요"></textarea></label>
+      <label class="hp" aria-hidden="true">회사<input name="company" tabindex="-1" autocomplete="off"></label>
+      <label class="agree wide"><input type="checkbox" name="agree" value="1" required><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label>
+      <button class="btn btn-pt wide" type="submit">무료 견적 받기</button>
+      <p class="form-msg wide" role="status"></p>
+    </form>
+  </div>
+</section>
+

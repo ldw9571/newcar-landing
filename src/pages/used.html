@@ -1,0 +1,21 @@
+<!-- page: used | title: 중고렌트 승계 매물 | SK렌터카 정식 대리점 중앙센터 | desc: 남은 계약 기간만 이어서 타는 장기렌트 승계 매물. 초기 비용 부담 없이 시작하세요. | modal: 0 -->
+<main id="top">
+<section class="wrap page-head">
+  <p class="eyebrow">중고렌트</p>
+  <h1 class="h1p">남은 기간만 타는 중고렌트</h1>
+  <p class="lead">장기렌트 계약을 이어받는 승계 매물이에요. 남은 기간만 타면 되고, 초기 비용 부담이 적어요.</p>
+</section>
+<section class="wrap list-sec">
+  <div class="list-bar">
+    <div class="tabs" role="tablist" aria-label="판매 상태">
+      <button class="tab" type="button" role="tab" aria-selected="true" data-ustatus="sale">판매중 <span class="cnt" data-cnt="sale"></span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-ustatus="sold">판매완료 <span class="cnt" data-cnt="sold"></span></button>
+    </div>
+    <form class="usearch" id="usedSearch" role="search"><label class="sr-only" for="uq">중고렌트 검색</label><input id="uq" type="search" placeholder="차종 검색 (예: 그랜저)" autocomplete="off"><button class="btn btn-line" type="submit">검색</button></form>
+    <label class="sortsel"><span class="sr-only">정렬</span><select id="usort"><option value="new">최신순</option><option value="low">월 납입금 낮은순</option><option value="short">남은 기간 짧은순</option></select></label>
+  </div>
+  <p class="muted note-line" id="usedNote" role="status" hidden></p>
+  <div class="grid-cars grid-used" id="usedGrid" aria-live="polite"><p class="empty">매물을 불러오는 중입니다…</p></div>
+  <nav class="pager" id="pager" aria-label="페이지 이동"></nav>
+</section>
+</main>

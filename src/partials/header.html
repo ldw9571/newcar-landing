@@ -1,0 +1,27 @@
+<div class="stats" id="stats" hidden>
+  <div class="wrap">
+    <div class="stat"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span><span class="k">누적 견적 상담</span><strong class="v" data-stat="quotes">0</strong><span class="u">건</span></div>
+    <div class="stat"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="k">이번 달 출고</span><strong class="v pt" data-stat="month">0</strong><span class="u">대</span></div>
+    <div class="stat"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-1.5-5h-11zM7.5 11l1.5-4h6l1.5 4"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg></span><span class="k">누적 출고 차량</span><strong class="v" data-stat="total">0</strong><span class="u">대</span></div>
+  </div>
+</div>
+
+<header class="hdr">
+  <div class="wrap hdr-top">
+    <a class="logo" href="/" aria-label="SK렌터카 정식 대리점 중앙센터 홈"><span class="lg-partner" data-brand-partner>SK렌터카</span><span class="lg-x" aria-hidden="true">×</span><span><b data-brand>중앙센터</b><small data-brand-sub>SK렌터카 정식 대리점</small></span></a>
+    <form class="search" role="search" id="searchForm" action="/cars.html">
+      <label class="sr-only" for="q">차종 검색</label>
+      <input id="q" name="q" type="search" placeholder="타고 싶은 차를 검색해 보세요 (예: 쏘렌토)" autocomplete="off">
+      <button type="submit" aria-label="검색"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+    </form>
+    <a class="hdr-tel" href="tel:" data-tel-link><span>무료 상담</span><strong data-phone>0000-0000</strong></a>
+    <button class="burger" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mnav"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <div class="nav-row">
+    <nav class="wrap nav" aria-label="주요 메뉴">
+{{nav}}
+      <a class="req" href="/apply.html"{{req_cur}}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>견적 요청</a>
+    </nav>
+  </div>
+  <nav class="mnav" id="mnav" aria-label="모바일 메뉴">{{mnav}}<a href="/apply.html">견적 요청</a></nav>
+</header>

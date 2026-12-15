@@ -1,0 +1,22 @@
+<!-- page: cars | title: 신차 장기렌트 전체 차량 | SK렌터카 정식 대리점 중앙센터 | desc: SK렌터카 신차 장기렌트 특판 차량 전체 목록. 국산·수입·전기차 월 납입금을 비교해 보세요. | modal: 1 -->
+<main id="top">
+<section class="wrap page-head">
+  <p class="eyebrow">신차 장기렌트</p>
+  <h1 class="h1p">신차 장기렌트 전체 차량</h1>
+  <p class="lead">보험·세금 포함 월 납입금이에요. 선수금·기간·주행거리는 상담으로 맞춰 드려요.</p>
+</section>
+<section class="wrap list-sec">
+  <div class="list-bar">
+    <div class="tabs" role="tablist" aria-label="차량 분류">
+      <button class="tab" type="button" role="tab" aria-selected="true" data-cat="전체">전체</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-cat="국산">국산</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-cat="수입">수입</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-cat="전기">전기</button>
+    </div>
+    <label class="sortsel"><span class="sr-only">정렬</span><select id="sort"><option value="rec">추천순</option><option value="low">낮은 가격순</option><option value="high">높은 가격순</option></select></label>
+  </div>
+  <p class="muted note-line" id="searchNote" role="status" hidden></p>
+  <div class="grid-cars" id="carGrid" data-paged="12" aria-live="polite"><p class="empty">차량을 불러오는 중입니다…</p></div>
+  <nav class="pager" id="pager" aria-label="페이지 이동"></nav>
+</section>
+</main>

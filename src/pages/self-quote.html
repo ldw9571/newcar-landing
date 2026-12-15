@@ -1,0 +1,36 @@
+<!-- page: self | title: 셀프 견적 | SK렌터카 정식 대리점 중앙센터 | desc: 차량과 기간·선수금·주행거리를 고르면 월 납입금을 바로 보여드려요. | modal: 0 -->
+<main id="top">
+<section class="wrap page-head">
+  <p class="eyebrow">셀프 견적</p>
+  <h1 class="h1p">조건을 고르면 월 납입금이 바로</h1>
+  <p class="lead">차량과 계약 기간·선수금·주행거리를 골라 보세요. 마음에 들면 그대로 견적을 신청하면 돼요.</p>
+</section>
+<section class="wrap sq">
+  <div class="sq-main">
+    <div class="sq-box">
+      <h2 class="sq-t"><span>1</span>차량 선택</h2>
+      <label class="fld"><span class="sr-only">차량</span><select id="sqCar"><option value="">차량을 불러오는 중…</option></select></label>
+      <div class="sq-car" id="sqCarCard"></div>
+    </div>
+    <div class="sq-box">
+      <h2 class="sq-t"><span>2</span>조건 선택</h2>
+      <div id="sqOpts"><p class="muted">먼저 차량을 골라 주세요.</p></div>
+    </div>
+  </div>
+  <aside class="sq-sum" aria-live="polite">
+    <p class="k">예상 월 납입금</p>
+    <p class="price big"><span class="m">월</span><span class="v" id="sqMonthly">-</span><span class="w">원</span></p>
+    <p class="muted" id="sqCond" style="margin:4px 0 0;font-size:14px"></p>
+    <p class="note">※ 보험·세금 포함 기준이에요. 신용도·출고 시점에 따라 달라질 수 있어 상담으로 최종 확인해 드려요.</p>
+    <form class="lead-form" data-kind="self" aria-label="이 조건으로 견적 신청" novalidate>
+      <input type="hidden" name="customer_type" value="개인">
+      <label class="fld">이름<input name="name" type="text" autocomplete="name" placeholder="홍길동" maxlength="20" required></label>
+      <label class="fld">연락처<input name="phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="010-0000-0000" maxlength="13" required></label>
+      <label class="hp" aria-hidden="true">회사<input name="company" tabindex="-1" autocomplete="off"></label>
+      <label class="agree"><input type="checkbox" name="agree" value="1" required><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label>
+      <button class="btn btn-pt" type="submit">이 조건으로 견적 신청</button>
+      <p class="form-msg" role="status"></p>
+    </form>
+  </aside>
+</section>
+</main>

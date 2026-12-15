@@ -128,3 +128,4 @@ tr.off td{color:#8A94A3;background:#FAFBFC}
 .vrow .vact{display:flex;flex-direction:column;gap:4px}.vrow .vact button{padding:2px 8px;min-width:32px}
 .vrow .vnum{font-size:12px;font-weight:700;color:#5B6B85}
 @media (max-width:600px){.vrow{grid-template-columns:1fr auto}.vrow .vthumb{grid-column:1/-1;width:100%}}
+.perms{display:flex;flex-wrap:wrap;gap:6px 12px}.pchk{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:400;white-space:nowrap}.pchk input{width:16px;height:16px}

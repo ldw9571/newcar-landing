@@ -29,10 +29,10 @@
     <p class="brand"><span data-brand>중앙센터</span> 관리자<small>신차렌트 홈페이지</small></p>
     <button type="button" data-view="cars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.5-4h5L16 11"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>차량 관리</button>
     <button type="button" data-view="leads"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>상담 목록<span class="cnt hidden" id="todayCnt"></span></button>
-    <button type="button" data-view="sms" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>문자 설정</button>
-    <button type="button" data-view="theme" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>사이트 디자인</button>
-    <button type="button" data-view="info" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>사이트 정보</button>
-    <button type="button" data-view="team" data-dev><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11h5M18.5 8.5v5"/></svg>관리자 계정</button>
+    <button type="button" data-view="sms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>문자 설정</button>
+    <button type="button" data-view="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>사이트 디자인</button>
+    <button type="button" data-view="info"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>사이트 정보</button>
+    <button type="button" data-view="team"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11h5M18.5 8.5v5"/></svg>관리자 계정</button>
     <span class="spacer"></span>
     <p class="who"><span id="who"></span><br><b id="roleName" style="font-size:12px"></b></p>
     <button type="button" id="openSite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>홈페이지 보기</button>
@@ -224,8 +224,8 @@
 
     <!-- 관리자 계정 (개발자 전용) -->
     <section data-section="team" class="hidden">
-      <div class="head"><div><h1>관리자 계정</h1><p>판매관리자는 <b>차량 관리</b>와 <b>상담 목록</b>만 쓸 수 있어요. 문자·디자인·사이트 정보·계정은 개발자만 바꿀 수 있습니다.</p></div></div>
-      <div class="panel tbl-wrap"><table><thead><tr><th>이메일</th><th>등급</th><th>메모</th><th>등록일</th><th></th></tr></thead><tbody id="teamRows"></tbody></table></div>
+      <div class="head"><div><h1>관리자 계정</h1><p>판매관리자마다 쓸 수 있는 메뉴를 골라 주세요. 기본은 <b>차량 관리</b>와 <b>상담 목록</b>이에요. <b>관리자 계정</b> 메뉴는 개발자만 쓸 수 있습니다.</p></div></div>
+      <div class="panel tbl-wrap"><table><thead><tr><th>계정</th><th>등급</th><th>쓸 수 있는 메뉴</th><th>등록일</th><th></th></tr></thead><tbody id="teamRows"></tbody></table></div>
       <form id="teamForm" class="panel pad" style="margin-top:18px;display:flex;flex-direction:column;gap:12px;max-width:760px">
         <p style="margin:0;font-weight:700">판매관리자 지정</p>
         <ol class="muted" style="margin:0;padding-left:18px;font-size:13px;line-height:1.7">
@@ -236,7 +236,8 @@
           <label class="fld">이메일<input name="email" type="email" required autocomplete="off" placeholder="sales@example.com"></label>
           <label class="fld">메모 <small>누구인지</small><input name="memo" maxlength="30" placeholder="호정이형"></label>
         </div>
-        <label class="fld" style="max-width:260px">등급<select name="role"><option value="sales">판매관리자 (차량·상담)</option><option value="dev">개발자 (전체)</option></select></label>
+        <label class="fld" style="max-width:260px">등급<select name="role"><option value="sales">판매관리자 (고른 메뉴만)</option><option value="dev">개발자 (전체 + 관리자 계정)</option></select></label>
+        <div class="fld">쓸 수 있는 메뉴<div class="perms" id="newPerms"></div></div>
         <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" type="submit">지정하기</button></div>
       </form>
     </section>

@@ -25,9 +25,10 @@ if (live) {
     async session() { return (await sb.auth.getSession()).data.session; },
     async login(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
     async logout() { await sb.auth.signOut(); },
-    async myRole(uid) { const r = must(await sb.from('admins').select('*').eq('user_id', uid).maybeSingle()); return r ? (r.role || 'dev') : null; },
+    async me(uid) { const r = must(await sb.from('admins').select('*').eq('user_id', uid).maybeSingle()); return r ? { role: r.role || 'dev', perms: r.perms || ['cars', 'leads'] } : null; },
     async team() { return must(await sb.from('admins').select('*').order('created_at')); },
-    async assign(email, role, memo) { must(await sb.rpc('admin_assign', { p_email: email, p_role: role, p_memo: memo || null })); },
+    async assign(email, role, memo, perms) { must(await sb.rpc('admin_assign', { p_email: email, p_role: role, p_memo: memo || null, p_perms: perms })); },
+    async setPerms(uid, perms) { must(await sb.rpc('admin_set_perms', { p_user: uid, p_perms: perms })); },
     async unassign(uid) { must(await sb.rpc('admin_remove', { p_user: uid })); },
     async cars() { return must(await sb.from('cars').select('*').order('sort').order('created_at', { ascending: false })); },
     async saveCar(row) {
@@ -63,14 +64,15 @@ if (live) {
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
     settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00' },
-    team: [{ user_id: 'demo', email: 'demo@미리보기', role: 'dev', memo: '개발자', created_at: new Date(now - 72 * HOUR).toISOString() }]
+    team: [{ user_id: 'demo', email: 'demo@미리보기', role: 'dev', perms: [], memo: '개발자', created_at: new Date(now - 72 * HOUR).toISOString() }]
   };
   api = {
     async session() { return { user: { id: 'demo', email: 'demo@미리보기' } }; },
     async login() {}, async logout() { location.reload(); },
-    async myRole() { return new URLSearchParams(location.search).get('role') === 'sales' ? 'sales' : 'dev'; },
+    async me() { const q = new URLSearchParams(location.search); return q.get('role') === 'sales' ? { role: 'sales', perms: (q.get('perms') || 'cars,leads').split(',') } : { role: 'dev', perms: [] }; },
     async team() { return mem.team; },
-    async assign(email, role, memo) { const t = mem.team.find((x) => x.email === email); if (t) Object.assign(t, { role, memo: memo || t.memo }); else mem.team.push({ user_id: crypto.randomUUID(), email, role, memo, created_at: new Date().toISOString() }); },
+    async assign(email, role, memo, perms) { const t = mem.team.find((x) => x.email === email); if (t) Object.assign(t, { role, perms, memo: memo || t.memo }); else mem.team.push({ user_id: crypto.randomUUID(), email, role, memo, perms, created_at: new Date().toISOString() }); },
+    async setPerms(uid, perms) { Object.assign(mem.team.find((x) => x.user_id === uid), { perms }); },
     async unassign(uid) { mem.team = mem.team.filter((x) => x.user_id !== uid); },
     async cars() { return [...mem.cars].sort((a, b) => a.sort - b.sort); },
     async saveCar(row) { if (row.id) { Object.assign(mem.cars.find((c) => c.id === row.id), row); return row; } row.id = crypto.randomUUID(); mem.cars.push(row); return row; },
@@ -84,12 +86,16 @@ if (live) {
 }
 
 /* ---------- 화면 전환 / 로그인 ---------- */
-const state = { role: null, cars: [], leads: [], settings: null, range: 'all', editing: null, pickedTheme: null, pendingImage: null };
+const state = { role: null, perms: [], cars: [], leads: [], settings: null, range: 'all', editing: null, pickedTheme: null, pendingImage: null };
 
-const DEV_VIEWS = ['sms', 'theme', 'info', 'team'];
+const VIEWS = ['cars', 'leads', 'sms', 'theme', 'info', 'team'];
+const VIEW_PERM = { cars: 'cars', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', team: '_dev' };
+const PERM_NAME = { cars: '차량 관리', leads: '상담 목록', sms: '문자 설정', design: '사이트 디자인', info: '사이트 정보' };
 const ROLE_NAME = { dev: '개발자', sales: '판매관리자' };
+const can = (view) => state.role === 'dev' || state.perms.includes(VIEW_PERM[view]);
 function show(view) {
-  if (state.role !== 'dev' && DEV_VIEWS.includes(view)) view = 'cars';
+  if (!can(view)) view = VIEWS.find(can);
+  if (!view) return;
   $$('[data-section]').forEach((s) => s.classList.toggle('hidden', s.dataset.section !== view));
   $$('.side [data-view]').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   history.replaceState(null, '', '#' + view);
@@ -101,18 +107,19 @@ async function boot() {
   if (!live) $('#demoNote').classList.remove('hidden');
   const s = await api.session();
   if (!s) { $('#loginView').classList.remove('hidden'); return; }
-  state.role = await api.myRole(s.user.id);
-  if (!state.role) {
+  const me = await api.me(s.user.id);
+  if (me) { state.role = me.role; state.perms = me.perms; }
+  if (!me || !VIEWS.some(can)) {
     $('#loginView').classList.remove('hidden');
     $('#loginMsg').textContent = '관리자로 등록되지 않은 계정입니다. (README의 "관리자 등록" 참고)';
     await api.logout(); return;
   }
   $('#who').textContent = s.user.email || '';
   $('#roleName').textContent = ROLE_NAME[state.role] || '';
-  if (state.role !== 'dev') $$('[data-dev]').forEach((el) => el.remove());
+  $$('.side [data-view]').forEach((el) => { if (!can(el.dataset.view)) el.remove(); });
   $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
   const start = (location.hash || '#cars').slice(1);
-  show(['cars', 'leads', ...DEV_VIEWS].includes(start) ? start : 'cars');
+  show(VIEWS.includes(start) && can(start) ? start : VIEWS.find(can));
   refreshTodayCount();
 }
 
@@ -502,21 +509,32 @@ infoForm.addEventListener('submit', async (e) => {
   if (!patch.brand) return toast('로고 이름을 넣어 주세요');
   if (!/^[0-9-]{7,15}$/.test(patch.phone)) return toast('대표번호를 숫자와 -로 넣어 주세요 (예: 1588-0000)');
   try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast('저장했습니다. 홈페이지에 바로 반영돼요'); }
-  catch (err) { toast('저장 실패: ' + err.message + (/column|schema cache|brand|company/i.test(err.message) ? ' — Supabase에서 supabase/006_roles_siteinfo.sql을 먼저 실행해 주세요' : '')); }
+  catch (err) { toast('저장 실패: ' + err.message + (/column|schema cache|brand|company/i.test(err.message) ? ' — Supabase에서 supabase/006, 007 SQL을 먼저 실행해 주세요' : '')); }
 });
 
 /* ---------- 관리자 계정 (개발자) ---------- */
 const teamForm = $('#teamForm');
+const permBoxes = (perms, dis) => Object.entries(PERM_NAME).map(([k, n]) => `<label class="pchk"><input type="checkbox" value="${k}" ${perms.includes(k) ? 'checked' : ''} ${dis ? 'disabled' : ''}>${n}</label>`).join('');
 async function loadTeam() {
   const rows = await api.team();
-  $('#teamRows').innerHTML = rows.map((a) => `<tr>
-    <td>${esc(a.email || a.user_id)}</td>
-    <td><span class="pill ${a.role === 'dev' ? 'p-ok' : 'p-gray'}">${ROLE_NAME[a.role || 'dev']}</span></td>
-    <td>${esc(a.memo || '')}</td>
+  $('#teamRows').innerHTML = rows.map((a) => {
+    const dev = (a.role || 'dev') === 'dev';
+    return `<tr data-uid="${esc(a.user_id)}">
+    <td>${esc(a.email || a.user_id)}<br><small class="muted">${esc(a.memo || '')}</small></td>
+    <td><span class="pill ${dev ? 'p-ok' : 'p-gray'}">${ROLE_NAME[a.role || 'dev']}</span></td>
+    <td><div class="perms">${dev ? '<span class="muted" style="font-size:13px">모든 메뉴 + 관리자 계정</span>' : permBoxes(a.perms || ['cars', 'leads'])}</div></td>
     <td>${a.created_at ? fmtTime(a.created_at) : ''}</td>
-    <td>${a.role === 'dev' ? '' : `<button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(a.email || '')}">해제</button>`}</td></tr>`).join('')
-    || '<tr><td colspan="5" class="muted">등록된 관리자가 없어요</td></tr>';
+    <td>${dev ? '' : `<div style="display:flex;gap:6px"><button class="btn btn-sm" type="button" data-perms-save>권한 저장</button><button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(a.email || '')}">해제</button></div>`}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">등록된 관리자가 없어요</td></tr>';
 }
+$('#teamRows').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-perms-save]'); if (!b) return;
+  const tr = b.closest('tr'); const perms = $$('.perms input:checked', tr).map((i) => i.value);
+  try { await api.setPerms(tr.dataset.uid, perms); toast('권한을 저장했습니다. 그 계정이 다시 로그인하면 적용돼요'); await loadTeam(); }
+  catch (err) { toast('저장 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/007_permissions.sql을 먼저 실행해 주세요' : '')); }
+});
+$('#newPerms').innerHTML = permBoxes(['cars', 'leads']);
+teamForm.elements.role.addEventListener('change', (e) => { $$('#newPerms input').forEach((i) => { i.disabled = e.target.value === 'dev'; }); });
 $('#teamRows').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-unassign]'); if (!b) return;
   if (!confirm(`${b.dataset.email || '이 계정'}의 관리자 권한을 해제할까요? (계정 자체는 Supabase에 남아요)`)) return;
@@ -526,9 +544,9 @@ teamForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = teamForm.elements;
   try {
-    await api.assign(f.email.value.trim(), f.role.value, f.memo.value.trim());
-    toast(`${f.email.value.trim()} 계정을 ${ROLE_NAME[f.role.value]}로 지정했습니다`); teamForm.reset(); await loadTeam();
-  } catch (err) { toast('지정 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/006_roles_siteinfo.sql을 먼저 실행해 주세요' : '')); }
+    await api.assign(f.email.value.trim(), f.role.value, f.memo.value.trim(), $$('#newPerms input:checked').map((i) => i.value));
+    toast(`${f.email.value.trim()} 계정을 ${ROLE_NAME[f.role.value]}로 지정했습니다`); teamForm.reset(); $('#newPerms').innerHTML = permBoxes(['cars', 'leads']); await loadTeam();
+  } catch (err) { toast('지정 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/006, 007 SQL을 먼저 실행해 주세요' : '')); }
 });
 
 boot().catch((e) => { document.body.insertAdjacentHTML('afterbegin', `<p class="demo">관리자 화면을 여는 중 오류: ${esc(e.message)}</p>`); });

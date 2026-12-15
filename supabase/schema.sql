@@ -60,19 +60,24 @@ create index if not exists leads_ip_idx on public.leads (ip_hash, created_at des
 -- 4) 사이트 설정 (한 줄만 사용) ------------------------------------------------
 create table if not exists public.settings (
   id integer primary key default 1 check (id = 1),
-  theme text not null default 'dark' check (theme in ('dark', 'bright')),
+  theme text not null default 'blue' check (theme in ('blue', 'mono', 'midnight')),
   sms_enabled boolean not null default true,
   sms_recipients text[] not null default '{}',
   sms_format text not null default 'short' check (sms_format in ('short', 'long')),
   dedupe_hours integer not null default 24 check (dedupe_hours between 0 and 720),
   ip_per_hour integer not null default 3 check (ip_per_hour between 1 and 100),
   daily_cap integer not null default 30 check (daily_cap between 0 and 1000),
+  show_stats boolean not null default false,
+  stat_quotes integer not null default 0 check (stat_quotes >= 0),
+  stat_month integer not null default 0 check (stat_month >= 0),
+  stat_total integer not null default 0 check (stat_total >= 0),
   updated_at timestamptz not null default now()
 );
 insert into public.settings (id) values (1) on conflict (id) do nothing;
 
--- 고객 화면이 읽는 공개 정보(테마만). 문자 받는 번호 등은 노출하지 않음
-create or replace view public.site_public as select theme from public.settings where id = 1;
+-- 고객 화면이 읽는 공개 정보(테마·실적 숫자). 문자 받는 번호 등은 노출하지 않음
+create or replace view public.site_public as
+  select theme, show_stats, stat_quotes, stat_month, stat_total from public.settings where id = 1;
 grant select on public.site_public to anon, authenticated;
 
 -- 5) 보안 규칙(RLS) ---------------------------------------------------------

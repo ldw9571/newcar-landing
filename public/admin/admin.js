@@ -59,7 +59,7 @@ if (live) {
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
-    settings: { theme: 'dark', sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30 }
+    settings: { theme: 'blue', show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30 }
   };
   api = {
     async session() { return { user: { id: 'demo', email: 'demo@미리보기' } }; },
@@ -295,19 +295,35 @@ smsForm.addEventListener('submit', async (e) => {
 });
 
 /* ---------- 사이트 디자인 ---------- */
-const THEME_NAME = { dark: '블랙', bright: '화이트' };
+const THEME_NAME = { blue: '블루', mono: '모노', midnight: '다크' };
+const normTheme = (t) => ({ dark: 'midnight', bright: 'blue' }[t] || t);
 function paintTheme() {
-  const applied = state.settings.theme, picked = state.pickedTheme;
+  const applied = normTheme(state.settings.theme), picked = state.pickedTheme;
   $$('[data-theme-opt]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeOpt === picked)));
-  $('#themeNow').textContent = THEME_NAME[applied];
+  $('#themeNow').textContent = THEME_NAME[applied] || applied;
   $('#themeStatus').textContent = picked === applied ? `${THEME_NAME[applied]} 테마가 적용되어 있습니다.` : `${THEME_NAME[picked]} 테마를 골랐습니다. 저장하면 고객 화면에 적용돼요.`;
   $('#themePreview').href = '/?theme=' + picked;
 }
-async function loadTheme() { state.settings = await api.settings(); state.pickedTheme = state.settings.theme; paintTheme(); }
+async function loadTheme() {
+  state.settings = await api.settings();
+  state.pickedTheme = THEME_NAME[normTheme(state.settings.theme)] ? normTheme(state.settings.theme) : 'blue';
+  paintTheme();
+  const f = $('#statsForm').elements;
+  f.show_stats.checked = !!state.settings.show_stats;
+  f.stat_quotes.value = state.settings.stat_quotes ?? 0; f.stat_month.value = state.settings.stat_month ?? 0; f.stat_total.value = state.settings.stat_total ?? 0;
+}
 $$('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => { state.pickedTheme = b.dataset.themeOpt; paintTheme(); }));
+const dbHint = (err) => /check constraint|column .* does not exist|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/002_theme3_stats.sql을 먼저 실행해 주세요' : '';
 $('#themeSave').addEventListener('click', async () => {
   try { await api.saveSettings({ theme: state.pickedTheme }); state.settings.theme = state.pickedTheme; paintTheme(); toast('적용했습니다. 고객 화면이 바로 바뀝니다'); }
-  catch (err) { toast('저장 실패: ' + err.message); }
+  catch (err) { toast('저장 실패: ' + err.message + dbHint(err)); }
+});
+$('#statsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements; const n = (k) => Math.max(0, Math.round(Number(f[k].value) || 0));
+  const patch = { show_stats: f.show_stats.checked, stat_quotes: n('stat_quotes'), stat_month: n('stat_month'), stat_total: n('stat_total') };
+  try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast(patch.show_stats ? '저장했습니다. 홈페이지 맨 위에 보여요' : '저장했습니다 (홈페이지에는 숨김)'); }
+  catch (err) { toast('저장 실패: ' + err.message + dbHint(err)); }
 });
 
 boot().catch((e) => { document.body.insertAdjacentHTML('afterbegin', `<p class="demo">관리자 화면을 여는 중 오류: ${esc(e.message)}</p>`); });

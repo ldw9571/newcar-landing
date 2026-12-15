@@ -52,7 +52,7 @@
    | 이름 | 값 |
    |---|---|
    | `SUPABASE_URL` | Supabase Project URL |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service_role key (비밀) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase Secret key `sb_secret_…` (또는 예전 service_role key) — 비밀 |
    | `SOLAPI_API_KEY` | 솔라피 API Key |
    | `SOLAPI_API_SECRET` | 솔라피 API Secret (비밀) |
    | `SOLAPI_SENDER` | 솔라피에 등록한 발신번호 (예: 01012345678) |

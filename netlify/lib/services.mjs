@@ -3,7 +3,9 @@ import { createHmac, randomBytes } from 'node:crypto';
 
 export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
   const base = url.replace(/\/$/, '') + '/rest/v1/';
-  const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' };
+  // 새 키(sb_secret_…)는 apikey 헤더만, 예전 service_role(JWT)은 Authorization도 함께 보냄
+  const headers = { apikey: serviceKey, 'Content-Type': 'application/json' };
+  if (!String(serviceKey).startsWith('sb_')) headers.Authorization = `Bearer ${serviceKey}`;
   const q = encodeURIComponent;
 
   async function req(path, init = {}) {

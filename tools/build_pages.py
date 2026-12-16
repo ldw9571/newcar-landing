@@ -7,7 +7,7 @@ P = lambda *a: os.path.join(ROOT, *a)
 read = lambda p: open(P(p), encoding='utf-8').read()
 
 NAV = [('cars', '/cars.html', '신차 장기렌트'), ('instant', '/instant.html', '즉시출고'), ('used', '/used.html', '중고렌트'),
-       ('self', '/self-quote.html', '셀프 견적'), ('verify', '/verify.html', '견적 검증'), ('tv', '/#tv', '방송')]
+       ('self', '/self-quote.html', '셀프 견적'), ('verify', '/verify.html', '견적 검증')]
 OUT = {'index': 'index.html', 'cars': 'cars.html', 'instant': 'instant.html', 'used': 'used.html', 'used-car': 'used-car.html',
        'self-quote': 'self-quote.html', 'verify': 'verify.html', 'apply': 'apply.html'}
 

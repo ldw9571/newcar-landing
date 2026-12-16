@@ -20,7 +20,7 @@
 ### 1. Supabase (PC 브라우저)
 1. https://supabase.com 가입 → **New project** (Region: Northeast Asia (Seoul)).
 2. 왼쪽 **SQL Editor** → `supabase/schema.sql` 내용을 전부 붙여넣고 **Run**.
-   - 예전에 schema.sql을 실행한 프로젝트는 `supabase/002_theme3_stats.sql`(테마 3종 + 실적 숫자), `supabase/003_videos.sql`(방송 영상 관리), `supabase/004_video_slides.sql`(큰 영상 여러 개 슬라이드), `supabase/005_theme5.sql`(테마 5종), `supabase/006_roles_siteinfo.sql`(개발자·판매관리자 등급, 사이트 정보), `supabase/007_permissions.sql`(메뉴별 권한), `supabase/008_abuse_alert.sql`(악용 방지 알림), `supabase/009_pages_used.sql`(여러 페이지·중고렌트), `supabase/010_storage_usage.sql`(목록용 사진·용량 확인)도 순서대로 한 번씩 실행하세요.
+   - 예전에 schema.sql을 실행한 프로젝트는 `supabase/002_theme3_stats.sql`(테마 3종 + 실적 숫자), `supabase/003_videos.sql`(방송 영상 관리), `supabase/004_video_slides.sql`(큰 영상 여러 개 슬라이드), `supabase/005_theme5.sql`(테마 5종), `supabase/006_roles_siteinfo.sql`(개발자·판매관리자 등급, 사이트 정보), `supabase/007_permissions.sql`(메뉴별 권한), `supabase/008_abuse_alert.sql`(악용 방지 알림), `supabase/009_pages_used.sql`(여러 페이지·중고렌트), `supabase/010_storage_usage.sql`(목록용 사진·용량 확인), `supabase/011_theme_red.sql`(SK 레드 테마)도 순서대로 한 번씩 실행하세요.
    - 테이블, 보안 규칙, 차량 사진 저장소, 예시 차량 3대가 만들어집니다.
 3. **Authentication → Users → Add user**로 관리자 계정을 만듭니다 (형 이메일 + 비밀번호, "Auto Confirm" 체크).
 4. 다시 **SQL Editor**에서 아래를 실행해 관리자로 등록합니다 (이메일만 바꾸기):

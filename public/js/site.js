@@ -4,7 +4,7 @@
   var cfg = window.SITE_CONFIG || {};
   var live = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
   var LEAD_URL = '/api/lead';
-  var THEMES = ['blue', 'ice', 'charcoal', 'mono', 'midnight'];
+  var THEMES = ['blue', 'ice', 'charcoal', 'mono', 'midnight', 'red'];
   var LEGACY = { dark: 'midnight', bright: 'blue' };
   var pageLoadedAt = Date.now();
   var allCars = [];

@@ -613,7 +613,7 @@ smsForm.addEventListener('submit', async (e) => {
 });
 
 /* ---------- 사이트 디자인 ---------- */
-const THEME_NAME = { blue: '블루', ice: '아이스 라이트', charcoal: '차콜', mono: '모노', midnight: '다크' };
+const THEME_NAME = { blue: '블루', ice: '아이스 라이트', charcoal: '차콜', mono: '모노', midnight: '다크', red: 'SK 레드' };
 const normTheme = (t) => ({ dark: 'midnight', bright: 'blue' }[t] || t);
 function paintTheme() {
   const applied = normTheme(state.settings.theme), picked = state.pickedTheme;
@@ -632,7 +632,7 @@ async function loadTheme() {
   fillVideos();
 }
 $$('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => { state.pickedTheme = b.dataset.themeOpt; paintTheme(); }));
-const dbHint = (err) => /video_main_list/i.test(err.message) ? ' — Supabase에서 supabase/004_video_slides.sql을 먼저 실행해 주세요' : /video_/i.test(err.message) ? ' — Supabase에서 supabase/003_videos.sql을 먼저 실행해 주세요' : /check constraint|column .* does not exist|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/005_theme5.sql을 먼저 실행해 주세요 (예전 설치면 002도)' : '';
+const dbHint = (err) => /video_main_list/i.test(err.message) ? ' — Supabase에서 supabase/004_video_slides.sql을 먼저 실행해 주세요' : /video_/i.test(err.message) ? ' — Supabase에서 supabase/003_videos.sql을 먼저 실행해 주세요' : /check constraint|column .* does not exist|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/011_theme_red.sql을 먼저 실행해 주세요' : '';
 $('#themeSave').addEventListener('click', async () => {
   try { await api.saveSettings({ theme: state.pickedTheme }); state.settings.theme = state.pickedTheme; paintTheme(); toast('적용했습니다. 고객 화면이 바로 바뀝니다'); }
   catch (err) { toast('저장 실패: ' + err.message + dbHint(err)); }

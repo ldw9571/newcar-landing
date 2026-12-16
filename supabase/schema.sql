@@ -67,7 +67,7 @@ create index if not exists leads_ip_idx on public.leads (ip_hash, created_at des
 -- 4) 사이트 설정 (한 줄만 사용) ------------------------------------------------
 create table if not exists public.settings (
   id integer primary key default 1 check (id = 1),
-  theme text not null default 'blue' check (theme in ('blue', 'ice', 'charcoal', 'mono', 'midnight')),
+  theme text not null default 'blue' check (theme in ('blue', 'ice', 'charcoal', 'mono', 'midnight', 'red')),
   sms_enabled boolean not null default true,
   sms_recipients text[] not null default '{}',
   sms_format text not null default 'short' check (sms_format in ('short', 'long')),

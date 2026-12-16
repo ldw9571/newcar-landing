@@ -7,13 +7,14 @@
     <div class="bn-view"><div class="bn-track" id="bnTrack"></div></div>
     <div class="bn-nav" id="bnNav"></div>
   </div>
-  <button class="side lift rv" type="button" data-goto="tv" style="animation-delay:.15s">
+  <button class="side side-dealer lift rv" type="button" id="sideCard" data-goto="apply" style="animation-delay:.15s">
     <svg class="rings" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="120"/><circle cx="150" cy="150" r="80"/><circle cx="150" cy="150" r="40"/></svg>
-    <span class="live">● ON AIR</span>
-    <span class="t">1년간<br>라이브 방송으로<br>검증된 상담</span>
-    <span class="d">누가 상담하는지 영상으로 먼저 확인하세요.</span>
+    <span class="live" data-side="tag"><i aria-hidden="true">✓</i>SK렌터카 정식 대리점</span>
+    <span class="t" data-side="title">SK렌터카 <br>정식 대리점 <br>중앙센터</span>
+    <span class="d" data-side="desc">SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.</span>
+    <ul class="pts" data-side="points"><li>SK렌터카 정식 계약 대리점</li><li>이번 달 특판 조건 바로 안내</li><li>계약부터 출고까지 1:1 전담</li></ul>
     <span class="sp"></span>
-    <span class="play"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span>방송 영상 보기</span>
+    <span class="play"><span data-side="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M12 6l6 6-6 6" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b data-side="btn">무료 견적 받기</b></span>
   </button>
 </section>
 
@@ -66,7 +67,7 @@
 </section>
 
 <section class="wrap sec" id="tv">
-  <div class="reveal"><p class="eyebrow">ON AIR</p><h2 class="h2">1년간 방송으로 검증된 상담</h2></div>
+  <div class="reveal"><p class="eyebrow">VIDEO</p><h2 class="h2" data-tv-title>상담 영상</h2></div>
   <div class="tv reveal">
     <div class="vid live" data-yt="live"></div>
     <div class="vid short" data-yt="shorts"></div>

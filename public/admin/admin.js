@@ -84,7 +84,7 @@ if (live) {
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
-    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00' },
+    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00', side_mode: 'dealer', side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기', tv_title: '상담 영상', privacy_name: '', privacy_phone: '', privacy_email: '' },
     used: [
       { id: 'u1', encar_id: '41234567', title: '현대 더 뉴 그랜저 2.5 캘리그래피', manufacturer: '현대', model: '그랜저', year_month: '202305', mileage: 18000, fuel: '가솔린', monthly_fee: 69, residual_month: 32, photos: [], status: 'sale', visible: true, encar_url: 'https://fem.encar.com/cars/detail/41234567', contents: '', created_at: new Date(now - 5 * HOUR).toISOString() },
       { id: 'u2', encar_id: '41234568', title: '기아 쏘렌토 하이브리드 시그니처', manufacturer: '기아', model: '쏘렌토', year_month: '202402', mileage: 9000, fuel: '하이브리드', monthly_fee: 85, residual_month: 44, photos: [], status: 'sold', sold_at: new Date(now - 20 * HOUR).toISOString(), visible: true, encar_url: '', contents: '', created_at: new Date(now - 50 * HOUR).toISOString() }
@@ -630,6 +630,7 @@ async function loadTheme() {
   f.show_stats.checked = !!state.settings.show_stats;
   f.stat_quotes.value = state.settings.stat_quotes ?? 0; f.stat_month.value = state.settings.stat_month ?? 0; f.stat_total.value = state.settings.stat_total ?? 0;
   fillVideos();
+  fillSide();
 }
 $$('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => { state.pickedTheme = b.dataset.themeOpt; paintTheme(); }));
 const dbHint = (err) => /video_main_list/i.test(err.message) ? ' — Supabase에서 supabase/004_video_slides.sql을 먼저 실행해 주세요' : /video_/i.test(err.message) ? ' — Supabase에서 supabase/003_videos.sql을 먼저 실행해 주세요' : /check constraint|column .* does not exist|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/011_theme_red.sql을 먼저 실행해 주세요' : '';
@@ -643,6 +644,39 @@ $('#statsForm').addEventListener('submit', async (e) => {
   const patch = { show_stats: f.show_stats.checked, stat_quotes: n('stat_quotes'), stat_month: n('stat_month'), stat_total: n('stat_total') };
   try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast(patch.show_stats ? '저장했습니다. 홈페이지 맨 위에 보여요' : '저장했습니다 (홈페이지에는 숨김)'); }
   catch (err) { toast('저장 실패: ' + err.message + dbHint(err)); }
+});
+
+/* ---------- 메인 오른쪽 카드 ---------- */
+const sideForm = $('#sideForm');
+const SIDE_KEYS = ['side_tag', 'side_title', 'side_desc', 'side_points', 'side_btn', 'tv_title'];
+const SIDE_DEFAULT = {
+  dealer: { side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기' },
+  video: { side_tag: 'ON AIR', side_title: '상담 영상\n먼저 보고\n결정하세요', side_desc: '누가 상담하는지 영상으로 먼저 확인하세요.', side_points: '', side_btn: '영상 보기' }
+};
+function fillSide() {
+  const s = state.settings || {};
+  const mode = s.side_mode === 'video' ? 'video' : 'dealer';
+  sideForm.elements.side_mode.value = mode;
+  SIDE_KEYS.forEach((k) => { sideForm.elements[k].value = s[k] ?? (SIDE_DEFAULT[mode][k] ?? (k === 'tv_title' ? '상담 영상' : '')); });
+}
+// 종류를 바꾸면, 아직 손대지 않은 기본 문구는 그 종류의 기본 문구로 바꿔 줌
+$$('input[name=side_mode]', sideForm).forEach((r) => r.addEventListener('change', () => {
+  const to = r.value, from = to === 'video' ? 'dealer' : 'video';
+  Object.entries(SIDE_DEFAULT[to]).forEach(([k, v]) => {
+    const el = sideForm.elements[k];
+    if (!el.value.trim() || el.value.trim() === SIDE_DEFAULT[from][k]) el.value = v;
+  });
+}));
+sideForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = sideForm.elements;
+  const clip = (t, n) => t.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, n).join('\n');
+  const patch = { side_mode: f.side_mode.value === 'video' ? 'video' : 'dealer' };
+  SIDE_KEYS.forEach((k) => { patch[k] = f[k].value.trim(); });
+  patch.side_title = clip(patch.side_title, 3); patch.side_points = clip(patch.side_points, 4);
+  if (!patch.side_title) return toast('큰 제목을 넣어 주세요');
+  try { await api.saveSettings(patch); Object.assign(state.settings, patch); fillSide(); toast('저장했습니다. 홈페이지에 바로 반영돼요'); }
+  catch (err) { toast('저장 실패: ' + err.message + (/side_|tv_title|column|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/012_side_privacy.sql을 먼저 실행해 주세요' : '')); }
 });
 
 /* ---------- 방송 영상 ---------- */
@@ -723,7 +757,7 @@ vf.addEventListener('submit', async (e) => {
 
 /* ---------- 사이트 정보 (개발자) ---------- */
 const infoForm = $('#infoForm');
-const INFO_KEYS = ['brand_partner', 'brand', 'dealer_badge', 'phone', 'hours', 'company_name', 'ceo', 'biz_no', 'address'];
+const INFO_KEYS = ['brand_partner', 'brand', 'dealer_badge', 'phone', 'hours', 'company_name', 'ceo', 'biz_no', 'address', 'privacy_name', 'privacy_phone', 'privacy_email'];
 async function loadInfo() {
   const s = state.settings = await api.settings();
   INFO_KEYS.forEach((k) => { infoForm.elements[k].value = s[k] ?? ''; });
@@ -733,8 +767,10 @@ infoForm.addEventListener('submit', async (e) => {
   const patch = {}; INFO_KEYS.forEach((k) => { patch[k] = infoForm.elements[k].value.trim(); });
   if (!patch.brand) return toast('로고 이름을 넣어 주세요');
   if (!/^[0-9-]{7,15}$/.test(patch.phone)) return toast('대표번호를 숫자와 -로 넣어 주세요 (예: 1588-0000)');
+  if (patch.privacy_phone && !/^[0-9-]{7,15}$/.test(patch.privacy_phone)) return toast('보호책임자 연락처를 숫자와 -로 넣어 주세요');
+  if (patch.privacy_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.privacy_email)) return toast('보호책임자 이메일을 확인해 주세요');
   try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast('저장했습니다. 홈페이지에 바로 반영돼요'); }
-  catch (err) { toast('저장 실패: ' + err.message + (/column|schema cache|brand|company/i.test(err.message) ? ' — Supabase에서 supabase/006, 007 SQL을 먼저 실행해 주세요' : '')); }
+  catch (err) { toast('저장 실패: ' + err.message + (/column|schema cache|brand|company|privacy/i.test(err.message) ? ' — Supabase에서 supabase/012_side_privacy.sql을 먼저 실행해 주세요' : '')); }
 });
 
 /* ---------- 관리자 계정 (개발자) ---------- */

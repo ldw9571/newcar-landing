@@ -200,7 +200,7 @@
 
     <!-- 사이트 디자인 -->
     <section data-section="theme" class="hidden">
-      <div class="head"><div><h1>사이트 디자인</h1><p>홈페이지 전체 색을 6가지 중에 고릅니다. 저장하면 고객 화면에 바로 적용돼요.</p></div><p style="margin:0;font-size:14px">현재 적용 중: <b id="themeNow">-</b></p></div>
+      <div class="head"><div><h1>사이트 디자인</h1><p>홈페이지 색, 실적 숫자, 메인 오른쪽 카드, 영상을 바꿉니다. 색은 6가지 중에 고릅니다. 저장하면 고객 화면에 바로 적용돼요.</p></div><p style="margin:0;font-size:14px">현재 적용 중: <b id="themeNow">-</b></p></div>
       <div class="themes" role="radiogroup" aria-label="홈페이지 테마">
         <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-opt="blue">
           <div class="prev blue" aria-hidden="true"><div class="h"><span class="mk"></span>SK렌터카 × 중앙센터<i></i></div><div class="b"><div class="bn"><span class="ln"></span><p>기아 쏘렌토<br>월 450,000원~</p><i></i><svg class="car" viewBox="0 70 860 200" aria-hidden="true"><path class="cb" d="M78 232 L72 150 C72 120 84 98 110 94 L540 90 C566 90 584 98 600 112 L664 152 L748 164 C774 168 790 184 790 204 L790 226 C790 234 784 238 774 238 L90 238 C82 238 78 236 78 232 Z"/><path fill="#262C36" d="M110 104 L250 104 L250 150 L96 150 Z M264 104 L420 104 L420 150 L264 150 Z M434 104 L540 102 L626 150 L434 150 Z"/><circle cx="206" cy="236" r="46" fill="#17181C"/><circle cx="640" cy="236" r="46" fill="#17181C"/><circle cx="206" cy="236" r="28" fill="#9AA0AA"/><circle cx="640" cy="236" r="28" fill="#9AA0AA"/></svg></div><div class="cards"><span></span><span></span><span></span></div></div></div>
@@ -247,6 +247,25 @@
         <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-primary" type="submit">숫자 저장</button></div>
       </form>
 
+      <form class="panel pad" id="sideForm" style="margin-top:22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div><p style="margin:0;font-weight:700">메인 오른쪽 카드</p><p class="muted" style="margin:2px 0 0;font-size:13px">메인 배너 옆 카드예요. 줄바꿈은 그대로 보여요. 사실인 내용만 넣어 주세요.</p></div>
+          <div class="seg-r" role="radiogroup" aria-label="카드 종류">
+            <label class="chk"><input type="radio" name="side_mode" value="dealer">대리점 배너 <small class="muted">(누르면 견적 신청)</small></label>
+            <label class="chk"><input type="radio" name="side_mode" value="video">방송 영상 <small class="muted">(누르면 영상으로)</small></label>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:14px">
+          <label class="fld">위 작은 배지<input name="side_tag" maxlength="24" placeholder="SK렌터카 정식 대리점"></label>
+          <label class="fld">버튼 글자<input name="side_btn" maxlength="16" placeholder="무료 견적 받기"></label>
+          <label class="fld">큰 제목 <small>(최대 3줄)</small><textarea name="side_title" rows="3" maxlength="40"></textarea></label>
+          <label class="fld">체크 항목 <small>(한 줄에 하나, 최대 4개 · 비우면 숨김)</small><textarea name="side_points" rows="3" maxlength="120"></textarea></label>
+        </div>
+        <label class="fld" style="margin-top:12px">설명<input name="side_desc" maxlength="70"></label>
+        <label class="fld" style="margin-top:12px">영상 구역 제목 <small>(아래쪽 유튜브 영상 위 제목)</small><input name="tv_title" maxlength="30" placeholder="상담 영상"></label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><a class="btn" href="/" target="_blank" rel="noopener">홈페이지에서 보기</a><button class="btn btn-primary" type="submit">카드 저장</button></div>
+      </form>
+
       <form class="panel pad" id="videoForm" style="margin-top:22px">
         <p style="margin:0;font-weight:700">방송 영상 (유튜브)</p>
         <p class="muted" style="margin:2px 0 14px;font-size:13px">유튜브 주소를 붙여넣으면 홈페이지 "방송" 영상이 바뀌어요. 큰 영상은 여러 개 넣으면 옆으로 넘어가고, ↑↓로 순서를 바꿀 수 있어요. 비워 두면 숨겨집니다.</p>
@@ -284,6 +303,12 @@
           <label class="fld">사업자등록번호<input name="biz_no" maxlength="20" placeholder="000-00-00000"></label>
         </div>
         <label class="fld">사업장 주소<input name="address" maxlength="100"></label>
+        <p style="margin:8px 0 0;font-weight:700">개인정보 보호책임자 <small class="muted" style="font-weight:400">개인정보처리방침에 표시돼요. 연락처를 비우면 대표번호가 나가요</small></p>
+        <div class="grid2">
+          <label class="fld">이름<input name="privacy_name" maxlength="20"></label>
+          <label class="fld">연락처<input name="privacy_phone" maxlength="20" placeholder="010-0000-0000"></label>
+          <label class="fld">이메일<input name="privacy_email" type="email" maxlength="60" placeholder="example@naver.com"></label>
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:8px"><a class="btn" href="/" target="_blank" rel="noopener">홈페이지에서 보기</a><button class="btn btn-primary" type="submit">정보 저장</button></div>
       </form>
     </section>

@@ -67,15 +67,45 @@
       cfg.company = { name: row.company_name, ceo: row.ceo, bizNo: row.biz_no, address: row.address, hours: row.hours };
       fillStatic();
     }
+    if ('side_mode' in row) renderSide(row);
+    if (row.tv_title) $$('[data-tv-title]').forEach(function (el) { el.textContent = row.tv_title; });
+    if ('privacy_name' in row) fillPrivacy(row);
     if ('video_main_id' in row) {
       setupVideos({ list: row.video_main_list, live: row.video_main_id, liveTitle: row.video_main_title, shorts: row.video_shorts_id, shortsTitle: row.video_shorts_title });
     }
-    if (row.show_stats) {
+    if (row.show_stats && $('#stats')) {
       $('[data-stat="quotes"]').textContent = won(row.stat_quotes);
       $('[data-stat="month"]').textContent = won(row.stat_month);
       $('[data-stat="total"]').textContent = won(row.stat_total);
       $('#stats').hidden = false;
     }
+  }
+
+  /* 메인 오른쪽 카드: 관리자 > 사이트 디자인에서 문구·종류(대리점 배너 / 방송 영상) 변경 */
+  var ICON_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M12 6l6 6-6 6" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>';
+  function lines(t) { return String(t || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function renderSide(row) {
+    var card = $('#sideCard'); if (!card) return;
+    var video = row.side_mode === 'video';
+    card.classList.toggle('side-dealer', !video);
+    card.setAttribute('data-goto', video ? 'tv' : 'apply');
+    var tag = $('[data-side="tag"]', card), pts = $('[data-side="points"]', card);
+    tag.innerHTML = (video ? '● ' : '<i aria-hidden="true">✓</i>') + esc(row.side_tag || '');
+    tag.hidden = !row.side_tag;
+    $('[data-side="title"]', card).innerHTML = lines(row.side_title).map(esc).join(' <br>');
+    $('[data-side="desc"]', card).textContent = row.side_desc || '';
+    var pl = lines(row.side_points);
+    pts.innerHTML = pl.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join(''); pts.hidden = !pl.length;
+    $('[data-side="icon"]', card).innerHTML = video ? ICON_PLAY : ICON_ARROW;
+    $('[data-side="btn"]', card).textContent = row.side_btn || (video ? '영상 보기' : '무료 견적 받기');
+  }
+  /* 개인정보처리방침: 상호·보호책임자를 사이트 정보에서 채움 */
+  function fillPrivacy(row) {
+    $$('[data-pv]').forEach(function (el) {
+      var v = { company: row.company_name || row.brand, name: row.privacy_name, phone: row.privacy_phone || row.phone, email: row.privacy_email }[el.getAttribute('data-pv')];
+      if (v) el.textContent = v;
+    });
   }
 
   function fillStatic() {

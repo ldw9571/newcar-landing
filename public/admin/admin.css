@@ -143,3 +143,4 @@ tr.off td{color:#8A94A3;background:#FAFBFC}
 .kind{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;background:#EEF1F5;color:#334}
 .k-self{background:#E8F0FF;color:#1D4ED8}.k-verify{background:#FFF1E0;color:#8A4B00}.k-used{background:#E6F6F1;color:#0B6B52}
 @media (max-width:600px){.ptrow{grid-template-columns:1fr 1fr}.ptrow button{grid-column:span 2}}
+.seg-r{display:flex;gap:14px;flex-wrap:wrap}

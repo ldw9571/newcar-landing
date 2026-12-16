@@ -35,6 +35,7 @@ if (live) {
     async assign(email, role, memo, perms) { must(await sb.rpc('admin_assign', { p_email: email, p_role: role, p_memo: memo || null, p_perms: perms })); },
     async setPerms(uid, perms) { must(await sb.rpc('admin_set_perms', { p_user: uid, p_perms: perms })); },
     async unassign(uid) { must(await sb.rpc('admin_remove', { p_user: uid })); },
+    async resend(leadId) { must(await sb.rpc('sms_resend', { p_lead: leadId })); },
     async cars() { return must(await sb.from('cars').select('*').order('sort').order('created_at', { ascending: false })); },
     async saveCar(row) {
       row.updated_at = new Date().toISOString();
@@ -112,6 +113,7 @@ if (live) {
     async docUrls(paths) { return paths.map(() => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#EEF1F5"/><text x="300" y="200" text-anchor="middle" font-size="24" fill="#5B677A">미리보기: 견적서 사진 자리</text></svg>')); },
     async leads(since) { return mem.leads.filter((l) => l.created_at >= since); },
     async settings() { return { ...mem.settings }; },
+    async resend(id) { const l = mem.leads.find((x) => x.id === id); if (l) l.sms_status = 'queued'; },
     async saveSettings(p) { Object.assign(mem.settings, p); }
   };
 }
@@ -419,7 +421,8 @@ $('#ptPaste').addEventListener('click', () => {
   toast(n ? `조건 ${n}줄을 넣었어요` : '읽을 수 있는 줄이 없어요. 4칸(기간·선수금·주행거리·월 납입금)인지 확인해 주세요');
 });
 
-const SMS_LABEL = { sent: ['발송됨', 'p-ok'], skipped_dup: ['생략 (같은 번호 중복)', 'p-skip'], skipped_cap: ['생략 (하루 상한)', 'p-skip'], blocked_ip: ['차단 (같은 IP 과다)', 'p-bad'], disabled: ['알림 꺼짐', 'p-gray'], failed: ['발송 실패', 'p-bad'], pending: ['처리 중', 'p-gray'] };
+const SMS_LABEL = { sent: ['발송됨', 'p-ok'], skipped_dup: ['생략 (같은 번호 중복)', 'p-skip'], skipped_cap: ['생략 (하루 상한)', 'p-skip'], blocked_ip: ['차단 (같은 IP 과다)', 'p-bad'], disabled: ['알림 꺼짐', 'p-gray'], failed: ['발송 실패', 'p-bad'], pending: ['처리 중', 'p-gray'], queued: ['보내는 중 (홈서버)', 'p-skip'], expired: ['못 보냄 (24시간 지남)', 'p-bad'] };
+const RESENDABLE = ['failed', 'expired', 'skipped_dup', 'skipped_cap', 'disabled', 'sent'];
 function rangeStart(r) {
   const d0 = kstDayStart();
   if (r === 'today') return d0;
@@ -452,10 +455,18 @@ function renderLeads() {
     return `<tr><td style="white-space:nowrap">${fmtTime(l.created_at)}</td><td><span class="kind ${kc}">${kn}</span></td><td><b>${esc(l.name)}</b></td>
       <td style="white-space:nowrap"><a href="tel:${esc(l.phone)}" style="font-weight:700">${esc(fmtPhone(l.phone))}</a></td>
       <td>${esc(l.customer_type)}</td><td>${esc(l.car_name)}${det ? `<br><small class="muted">${esc(det)}</small>` : ''}${att.length ? `<br><button class="btn btn-sm" type="button" data-docs="${esc(l.id)}">견적서 사진 ${att.length}장 보기</button>` : ''}</td><td class="muted">${esc(l.memo) || '-'}</td>
-      <td><span class="pill ${cls}" ${l.sms_error ? `title="${esc(l.sms_error)}"` : ''}>${lab}</span></td></tr>`;
+      <td><span class="pill ${cls}" ${l.sms_error ? `title="${esc(l.sms_error)}"` : ''}>${lab}</span>${l.sms_body && RESENDABLE.includes(l.sms_status) ? `<br><button class="btn btn-sm" type="button" data-resend="${esc(l.id)}" style="margin-top:4px">다시 보내기</button>` : ''}</td></tr>`;
   }).join('') : '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">이 기간에 들어온 신청이 없습니다.</td></tr>';
 }
 $('#leadRows').addEventListener('click', async (e) => {
+  const rs = e.target.closest('[data-resend]');
+  if (rs) {
+    if (!confirm('이 상담 문자를 지금 받는 번호로 다시 보낼까요? (문자 비용이 나가요)')) return;
+    rs.disabled = true;
+    try { await api.resend(rs.dataset.resend); toast('보낼 문자에 넣었어요. 홈서버가 몇 초 안에 보냅니다'); await loadLeads(); }
+    catch (err) { rs.disabled = false; toast('다시 보내기 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/013_sms_homeserver.sql을 먼저 실행해 주세요' : '')); }
+    return;
+  }
   const b = e.target.closest('[data-docs]'); if (!b) return;
   const l = state.leads.find((x) => String(x.id) === b.dataset.docs); if (!l) return;
   const body = $('#docBody'); body.innerHTML = '<p class="muted">불러오는 중…</p>'; $('#docDlg').showModal();
@@ -581,7 +592,16 @@ async function loadSms() {
   const hit = Object.keys(AN).filter((k) => sentA[k] === kDay).map((k) => AN[k]);
   $('#alertToday').textContent = 'alert_enabled' in s ? (hit.length ? `오늘 보낸 알림: ${hit.join(', ')}` : '오늘 보낸 알림 없음') : '이 기능을 쓰려면 Supabase에서 supabase/008_abuse_alert.sql을 실행해 주세요';
   const today = await api.leads(kstDayStart().toISOString());
-  const sent = today.filter((l) => l.sms_status === 'sent').length;
+  const sent = today.filter((l) => ['sent', 'queued'].includes(l.sms_status)).length;
+  // 홈서버 문자 발송기 상태
+  const hs = $('#hsState');
+  if (!('sms_worker_seen' in s)) hs.innerHTML = '<span class="pill p-gray">설정 전</span> Supabase에서 supabase/013_sms_homeserver.sql을 실행해 주세요';
+  else if (!s.sms_worker_seen) hs.innerHTML = '<span class="pill p-bad">연결 안 됨</span> 홈서버에 솔라피·토큰 설정이 아직 없어요';
+  else {
+    const ago = Math.round((Date.now() - Date.parse(s.sms_worker_seen)) / 1000);
+    const okNow = ago < 120;
+    hs.innerHTML = `<span class="pill ${okNow ? 'p-ok' : 'p-bad'}">${okNow ? '정상' : '응답 없음'}</span> 마지막 확인 ${ago < 60 ? ago + '초' : ago < 3600 ? Math.round(ago / 60) + '분' : Math.round(ago / 3600) + '시간'} 전${s.sms_worker_ip ? ` · 홈서버 주소 ${esc(s.sms_worker_ip)}` : ''}${okNow ? '' : '<br><small class="muted">홈서버가 꺼져 있거나 인터넷이 끊겼어요. 신청은 저장되고, 홈서버가 다시 켜지면 밀린 문자가 나가요(24시간 이내).</small>'}`;
+  }
   $('#stSent').textContent = sent + '건';
   $('#stSkip').textContent = today.filter((l) => ['skipped_dup', 'skipped_cap', 'blocked_ip'].includes(l.sms_status)).length + '건';
   $('#stFail').textContent = today.filter((l) => l.sms_status === 'failed').length + '건';

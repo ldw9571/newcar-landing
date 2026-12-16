@@ -104,16 +104,18 @@ async function notify(type, s, deps, now, extra) {
     const to = (s.alert_recipients || []).map(normPhone).filter((p) => /^01\d{8,9}$|^0\d{8,10}$/.test(p));
     if (!to.length) return;
     if (!(await deps.db.claimAlert(type, kstDate(now)))) return;
-    await deps.sendSms({ recipients: to, text: ALERT_TEXT[type](s, extra) });
+    await deps.db.queueSms({ kind: 'alert', recipients: to, body: ALERT_TEXT[type](s, extra) });
   } catch (e) { console.error('alert failed', type, e && e.message); }
 }
 
 /**
  * deps: {
  *   now: () => ms, salt: string,
- *   db: { getSettings, getCarName(id), countByIp(hash, sinceIso), countSentByPhone(phone, sinceIso), countSentSince(sinceIso), insertLead(row) -> {id}, updateLead(id, patch) },
- *   sendSms: async ({ recipients, text }) => { ok: boolean, error?: string }
+ *   db: { getSettings, getCarName(id), countByIp(hash, sinceIso), countSentByPhone(phone, sinceIso), countSentSince(sinceIso), insertLead(row) -> {id}, updateLead(id, patch),
+ *         queueSms({ lead_id?, kind, recipients, body }) }
  * }
+ * 문자는 여기서 직접 보내지 않고 "보낼 문자 목록(sms_outbox)"에 넣음 → 홈서버가 가져가서 솔라피로 발송
+ * (솔라피 문자 키는 고정 IP만 허용하는데 Netlify는 IP가 계속 바뀜)
  * 반환: { status, body }
  */
 // DB에 넣을 행: 기본 상담이면 새 칸(009 SQL)을 빼서, SQL을 아직 안 돌린 DB에서도 동작
@@ -168,7 +170,8 @@ export async function handleLead(body, ip, deps) {
   }
 
   // 먼저 저장 → 문자 실패해도 신청은 남음
-  const saved = await deps.db.insertLead({ ...rowOf(lead), ip_hash, sms_status: 'pending' });
+  const sms_body = buildSmsText(lead, s.sms_format);
+  const saved = await deps.db.insertLead({ ...rowOf(lead), ip_hash, sms_status: 'pending', sms_body });
 
   let sms_status, sms_error = null;
   const recipients = (s.sms_recipients || []).map(normPhone).filter((p) => /^01\d{8,9}$|^0\d{8,10}$/.test(p));
@@ -180,15 +183,13 @@ export async function handleLead(body, ip, deps) {
     sms_status = 'skipped_cap';
   } else {
     try {
-      const r = await deps.sendSms({ recipients, text: buildSmsText(lead, s.sms_format) });
-      sms_status = r.ok ? 'sent' : 'failed';
-      if (!r.ok) sms_error = String(r.error || 'unknown').slice(0, 300);
+      await deps.db.queueSms({ lead_id: saved.id, kind: 'lead', recipients, body: sms_body });
+      sms_status = 'queued';
     } catch (e) {
-      sms_status = 'failed'; sms_error = String(e && e.message || e).slice(0, 300);
+      sms_status = 'failed'; sms_error = ('발송 목록 저장 실패: ' + String(e && e.message || e)).slice(0, 300);
     }
   }
   await deps.db.updateLead(saved.id, { sms_status, sms_error });
   if (sms_status === 'skipped_cap') await notify('skipped_cap', s, deps, now);
-  if (sms_status === 'failed') await notify('sms_failed', s, deps, now, sms_error);
   return { status: 200, body: { ok: true } };
 }

@@ -152,9 +152,13 @@
 
     <!-- 문자 설정 -->
     <section data-section="sms" class="hidden">
-      <div class="head"><div><h1>문자 설정</h1><p>상담 신청이 들어오면 아래 번호로 문자가 갑니다.</p></div></div>
+      <div class="head"><div><h1>문자 설정</h1><p>상담 신청이 들어오면 아래 번호로 문자가 갑니다. 문자는 홈서버가 솔라피로 보내요.</p></div></div>
       <form id="smsForm" class="cols">
         <div>
+          <div class="panel pad">
+            <p style="margin:0;font-weight:700">홈서버 문자 발송기</p>
+            <p style="margin:6px 0 0;font-size:14px" id="hsState">확인 중…</p>
+          </div>
           <div class="panel pad" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
             <div><p style="margin:0;font-weight:700">문자 알림</p><p class="muted" style="margin:2px 0 0;font-size:13px">끄면 신청은 상담 목록에만 저장됩니다</p></div>
             <button class="sw" type="button" role="switch" aria-checked="true" aria-label="문자 알림" id="smsOn"></button>

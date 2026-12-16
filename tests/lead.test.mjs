@@ -16,23 +16,26 @@ function memDb(settings = {}) {
     getSettings: async () => s,
     getCarName: async (id) => (id === '11111111-1111-1111-1111-111111111111' ? 'KIA 쏘렌토 하이브리드' : null),
     countByIp: async (h, since) => rows.filter((r) => r.ip_hash === h && r.created_at >= since).length,
-    countSentByPhone: async (p, since) => rows.filter((r) => r.phone === p && r.sms_status === 'sent' && r.created_at >= since).length,
-    countSentSince: async (since) => rows.filter((r) => r.sms_status === 'sent' && r.created_at >= since).length,
+    countSentByPhone: async (p, since) => rows.filter((r) => r.phone === p && ['sent', 'queued'].includes(r.sms_status) && r.created_at >= since).length,
+    countSentSince: async (since) => rows.filter((r) => ['sent', 'queued'].includes(r.sms_status) && r.created_at >= since).length,
+    sent: [],
+    queueFail: null,
+    async queueSms(m) { if (this.queueFail) throw new Error(this.queueFail); this.sent.push({ ...m, text: m.body }); },
     insertLead: async (row) => { const r = { ...row, id: String(++n), created_at: new Date(NOW).toISOString() }; rows.push(r); return r; },
     updateLead: async (id, patch) => Object.assign(rows.find((r) => r.id === id), patch)
   };
 }
-function deps(db, sms = async () => ({ ok: true })) {
-  const sent = [];
-  return { sent, now: () => NOW, salt: 's', db, sendSms: async (m) => { sent.push(m); return sms(m); } };
+function deps(db) {
+  return { sent: db.sent, now: () => NOW, salt: 's', db };
 }
 const ok = (o = {}) => ({ name: '김민수', phone: '010-1234-5678', customer_type: '개인', car_id: '', car_name: '상담 후 결정', memo: '', company: '', elapsed_ms: 8000, agree: true, ...o });
 
-test('정상 신청: 저장 후 문자 발송', async () => {
+test('정상 신청: 저장 후 보낼 문자 목록에 넣음 (홈서버가 발송)', async () => {
   const db = memDb(); const d = deps(db);
   const out = await handleLead(ok(), '1.2.3.4', d);
   assert.equal(out.status, 200); assert.equal(out.body.ok, true);
-  assert.equal(db.rows.length, 1); assert.equal(db.rows[0].sms_status, 'sent');
+  assert.equal(db.rows.length, 1); assert.equal(db.rows[0].sms_status, 'queued');
+  assert.equal(db.rows[0].sms_body, '[상담] 김민수 010-1234-5678'); assert.equal(d.sent[0].lead_id, '1'); assert.equal(d.sent[0].kind, 'lead');
   assert.equal(d.sent[0].text, '[상담] 김민수 010-1234-5678');
   assert.deepEqual(d.sent[0].recipients, ['01011112222']);
 });
@@ -55,7 +58,7 @@ test('같은 연락처 24시간 안 재신청 → 저장은 하고 문자는 생
   const db = memDb(); const d = deps(db);
   await handleLead(ok(), 'a', d);
   await handleLead(ok(), 'b', d);
-  assert.deepEqual(db.rows.map((r) => r.sms_status), ['sent', 'skipped_dup']);
+  assert.deepEqual(db.rows.map((r) => r.sms_status), ['queued', 'skipped_dup']);
   assert.equal(d.sent.length, 1);
 });
 
@@ -74,7 +77,7 @@ test('하루 상한 넘으면 문자 생략', async () => {
   const db = memDb({ daily_cap: 1, ip_per_hour: 100 }); const d = deps(db);
   await handleLead(ok({ phone: '010-1000-0001' }), 'x', d);
   await handleLead(ok({ phone: '010-1000-0002' }), 'x', d);
-  assert.deepEqual(db.rows.map((r) => r.sms_status), ['sent', 'skipped_cap']);
+  assert.deepEqual(db.rows.map((r) => r.sms_status), ['queued', 'skipped_cap']);
 });
 
 test('알림 꺼짐 / 받는 번호 없음 → disabled', async () => {
@@ -83,9 +86,10 @@ test('알림 꺼짐 / 받는 번호 없음 → disabled', async () => {
   assert.equal(db.rows[0].sms_status, 'disabled'); assert.equal(db2.rows[0].sms_status, 'disabled');
 });
 
-test('문자 실패해도 신청은 저장됨', async () => {
-  const db = memDb(); await handleLead(ok(), 'x', deps(db, async () => ({ ok: false, error: '잔액 부족' })));
-  assert.equal(db.rows[0].sms_status, 'failed'); assert.equal(db.rows[0].sms_error, '잔액 부족');
+test('보낼 문자 목록 저장이 실패해도 신청은 저장됨', async () => {
+  const db = memDb(); db.queueFail = 'DB 503'; await handleLead(ok(), 'x', deps(db));
+  assert.equal(db.rows[0].sms_status, 'failed'); assert.match(db.rows[0].sms_error, /DB 503/);
+  assert.equal(db.rows[0].sms_body, '[상담] 김민수 010-1234-5678');
 });
 
 test('차량 id는 DB 이름으로 바꾸고, 없는 id는 버림', async () => {
@@ -128,7 +132,7 @@ test('솔라피 발송 요청 형식', async () => {
 
 test('Supabase 개수 세기: content-range 읽기', async () => {
   const db = supabaseDb('https://x.supabase.co', 'svc', async (url, init) => {
-    assert.match(url, /leads\?select=id&sms_status=eq.sent/); assert.equal(init.headers.Prefer, 'count=exact');
+    assert.match(url, /leads\?select=id&sms_status=in.\(sent,queued\)/); assert.equal(init.headers.Prefer, 'count=exact');
     return new Response('[]', { status: 200, headers: { 'content-range': '0-0/7' } });
   });
   assert.equal(await db.countSentSince('2026-12-13T15:00:00.000Z'), 7);
@@ -149,14 +153,11 @@ test('악용 알림: IP 차단되면 개발자에게 하루 1번만', async () =
   assert.match(alerts[0].text, /IP/);
 });
 
-test('악용 알림: 하루 상한 도달 / 문자 실패도 알림, 꺼져 있으면 안 보냄', async () => {
+test('악용 알림: 하루 상한 도달 알림(종류 alert), 꺼져 있으면 안 보냄', async () => {
   const db = alertDb({ daily_cap: 0 }); const d = deps(db);
   await handleLead(ok(), 'a', d); await handleLead(ok({ phone: '010-2222-3333' }), 'b', d);
-  assert.equal(d.sent.filter((m) => /상한/.test(m.text)).length, 1);
-
-  const db2 = alertDb(); const d2 = deps(db2, async (m) => (m.text.startsWith('[상담]') ? { ok: false, error: 'NotEnoughBalance' } : { ok: true }));
-  await handleLead(ok(), 'a', d2);
-  assert.equal(d2.sent.filter((m) => /실패/.test(m.text)).length, 1);
+  const cap = d.sent.filter((m) => /상한/.test(m.text));
+  assert.equal(cap.length, 1); assert.equal(cap[0].kind, 'alert');
 
   const db3 = alertDb({ alert_enabled: false, daily_cap: 0 }); const d3 = deps(db3);
   await handleLead(ok(), 'a', d3);

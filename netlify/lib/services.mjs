@@ -74,8 +74,12 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
       return r.json();
     },
     countByIp: (hash, since) => count(`ip_hash=eq.${q(hash)}&created_at=gte.${q(since)}`),
-    countSentByPhone: (phone, since) => count(`phone=eq.${q(phone)}&sms_status=eq.sent&created_at=gte.${q(since)}`),
-    countSentSince: (since) => count(`sms_status=eq.sent&created_at=gte.${q(since)}`),
+    // 보냄 + 보낼 예정(홈서버 대기) 모두 "보낸 것"으로 셈
+    countSentByPhone: (phone, since) => count(`phone=eq.${q(phone)}&sms_status=in.(sent,queued)&created_at=gte.${q(since)}`),
+    countSentSince: (since) => count(`sms_status=in.(sent,queued)&created_at=gte.${q(since)}`),
+    async queueSms({ lead_id = null, kind = 'lead', recipients, body }) {
+      await req('sms_outbox', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ lead_id, kind, recipients, body }) });
+    },
     async insertLead(row) {
       const r = await req('leads', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
       const [out] = await r.json();

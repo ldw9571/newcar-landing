@@ -66,10 +66,10 @@ function leadDeps() {
       getCarName: async () => null, getUsedName: async (id) => (id === '33333333-3333-3333-3333-333333333333' ? '현대 그랜저' : null),
       countByIp: async () => 0, countSentByPhone: async () => 0, countSentSince: async () => 0,
       insertLead: async (r) => { rows.push({ ...r, id: String(rows.length) }); return rows.at(-1); },
-      updateLead: async (id, p) => Object.assign(rows.find((x) => x.id === id), p)
+      updateLead: async (id, p) => Object.assign(rows.find((x) => x.id === id), p),
+      queueSms: async (m) => { sent.push({ ...m, text: m.body }); }
     },
-    storage: { upload: async (b, path) => { files.push(b + '/' + path); return path; } },
-    sendSms: async (m) => { sent.push(m); return { ok: true }; }
+    storage: { upload: async (b, path) => { files.push(b + '/' + path); return path; } }
   };
 }
 const base = { name: '김민수', phone: '010-1234-5678', agree: true, elapsed_ms: 9000 };

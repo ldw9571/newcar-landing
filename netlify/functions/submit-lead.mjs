@@ -1,6 +1,6 @@
-// POST /api/lead — 상담 신청 받기 + 문자 알림
+// POST /api/lead — 상담 신청 받기 (문자는 sms_outbox에 넣고 홈서버가 발송)
 import { handleLead } from '../lib/lead.mjs';
-import { supabaseDb, supabaseStorage, solapiSender } from '../lib/services.mjs';
+import { supabaseDb, supabaseStorage } from '../lib/services.mjs';
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -21,8 +21,7 @@ export default async (req, context) => {
       now: () => Date.now(),
       salt: env('IP_HASH_SALT') || 'change-me',
       db: supabaseDb(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY')),
-      storage: supabaseStorage(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY')),
-      sendSms: solapiSender({ apiKey: env('SOLAPI_API_KEY'), apiSecret: env('SOLAPI_API_SECRET'), from: env('SOLAPI_SENDER') })
+      storage: supabaseStorage(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'))
     });
     return json(out.status, out.body);
   } catch (e) {

@@ -260,8 +260,8 @@ $('#carImg').addEventListener('change', async (e) => {
 let bgLib = null;
 const cutOpts = $('#cutOpts');
 const CUT_KEY = 'admin-cut-opts';
-try { const o = JSON.parse(localStorage.getItem(CUT_KEY) || '{}'); for (const k of ['hq', 'edge', 'shadow']) if (k in o) cutOpts.elements[k][k === 'hq' ? 'checked' : 'value'] = o[k]; } catch {}
-const readOpts = () => ({ hq: cutOpts.elements.hq.checked, edge: cutOpts.elements.edge.value, shadow: cutOpts.elements.shadow.value });
+try { const o = JSON.parse(localStorage.getItem(CUT_KEY) || '{}'); for (const k of ['hq', 'fade', 'edge', 'shadow']) if (k in o) cutOpts.elements[k][k === 'hq' || k === 'fade' ? 'checked' : 'value'] = o[k]; } catch {}
+const readOpts = () => ({ hq: cutOpts.elements.hq.checked, fade: cutOpts.elements.fade.checked, edge: cutOpts.elements.edge.value, shadow: cutOpts.elements.shadow.value });
 function saveOpts() { try { localStorage.setItem(CUT_KEY, JSON.stringify(readOpts())); } catch {} }
 
 // AI로 배경만 지운 원본 결과 (같은 사진·같은 화질이면 다시 계산하지 않음)
@@ -312,7 +312,7 @@ async function polishCutout(blob, opts) {
   const w = x1 - x0 + 1, h = y1 - y0 + 1;
   const car = document.createElement('canvas'); car.width = w; car.height = h;
   const cc = car.getContext('2d'); cc.drawImage(cv, x0, y0, w, h, 0, 0, w, h);
-  if (y1 >= H - 3) { // 원본에서 아래가 잘려 있으면 끝을 서서히 사라지게
+  if (opts.fade !== false && y1 >= H - 3) { // 원본에서 아래가 잘려 있으면 끝을 서서히 사라지게
     const g = cc.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#000'); g.addColorStop(0.93, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
     cc.globalCompositeOperation = 'destination-in'; cc.fillStyle = g; cc.fillRect(0, 0, w, h); cc.globalCompositeOperation = 'source-over';
@@ -354,6 +354,7 @@ cutBtn.addEventListener('click', () => runCut(false));
 // 테두리·그림자는 바로 다시 적용, 고화질은 AI를 다시 돌려야 해서 버튼을 눌러야 함
 cutOpts.elements.edge.addEventListener('change', () => { saveOpts(); if (state.rawCut && state.beforeCut) runCut(true); });
 cutOpts.elements.shadow.addEventListener('change', () => { saveOpts(); if (state.rawCut && state.beforeCut) runCut(true); });
+cutOpts.elements.fade.addEventListener('change', () => { saveOpts(); if (state.rawCut && state.beforeCut) runCut(true); });
 cutOpts.elements.hq.addEventListener('change', () => { saveOpts(); if (state.beforeCut) cutStatus.textContent = '고화질을 바꿨어요. 배경 지우기를 다시 눌러 주세요'; });
 undoBtn.addEventListener('click', () => {
   if (!state.beforeCut) return;

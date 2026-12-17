@@ -145,12 +145,21 @@
     <section data-section="leads" class="hidden">
       <div class="head"><div><h1>상담 목록</h1><p>홈페이지로 들어온 신청이 모두 쌓입니다. 문자가 안 간 신청도 여기엔 남아요.</p></div><button class="btn" type="button" id="csv">엑셀(CSV)로 받기</button></div>
       <div class="kpis" id="kpis"></div>
+      <div class="panel pad assign-panel hidden" id="assignPanel">
+        <div class="ap-row">
+          <div><p style="margin:0;font-weight:700">상담 배정</p><p class="muted" id="assignInfo" style="margin:2px 0 0;font-size:13px"></p></div>
+          <label class="chk"><input type="checkbox" id="autoAssign">자동 배정 <small class="muted">(들어온 순서대로 돌아가며)</small></label>
+          <label class="chk"><input type="checkbox" id="assignSms">배정 문자 <small class="muted">(담당자 휴대폰으로)</small></label>
+          <button class="btn btn-sm btn-primary" type="button" id="assignSave">저장</button>
+        </div>
+      </div>
       <div class="filters" id="leadFilters">
         <button class="btn btn-sm" type="button" data-range="all" aria-pressed="true">전체</button>
         <button class="btn btn-sm" type="button" data-range="today" aria-pressed="false">오늘</button>
         <button class="btn btn-sm" type="button" data-range="week" aria-pressed="false">최근 7일</button>
         <button class="btn btn-sm" type="button" data-range="month" aria-pressed="false">이번 달</button>
         <select id="leadStatusFilter" class="seller-sel" aria-label="진행 상태"><option value="">진행 상태 전체</option><option value="new">신규</option><option value="consulting">상담중</option><option value="contracted">계약</option><option value="delivered">출고</option><option value="canceled">취소</option></select>
+        <select id="leadAsgFilter" class="seller-sel" aria-label="담당자" style="margin-left:6px"><option value="">담당자 전체</option></select>
       </div>
       <datalist id="assigneeList"></datalist>
       <div class="panel tbl-wrap"><table><thead><tr><th>신청 시각</th><th>종류</th><th>이름</th><th>연락처</th><th>구분</th><th>희망 차종 · 조건</th><th>문의 내용</th><th>진행 · 담당</th><th>문자 알림</th></tr></thead><tbody id="leadRows"></tbody></table></div>
@@ -339,8 +348,8 @@
     </section>
 
     <section data-section="team" class="hidden">
-      <div class="head"><div><h1>관리자 계정</h1><p>판매관리자마다 쓸 수 있는 메뉴를 골라 주세요. 기본은 <b>차량 관리</b>와 <b>상담 목록</b>이에요. <b>관리자 계정</b> 메뉴는 개발자만 쓸 수 있습니다.</p></div></div>
-      <div class="panel tbl-wrap"><table><thead><tr><th>계정</th><th>등급</th><th>쓸 수 있는 메뉴</th><th>등록일</th><th></th></tr></thead><tbody id="teamRows"></tbody></table></div>
+      <div class="head"><div><h1>관리자 계정</h1><p>판매관리자마다 쓸 수 있는 메뉴를 골라 주세요. 기본은 <b>차량 관리</b>와 <b>상담 목록</b>이에요. <b>상담 목록</b>만 있으면 본인에게 배정된 상담만 보이고, <b>전체 상담·배정</b>이 있으면 모든 상담을 보고 판매자에게 배정할 수 있어요. <b>관리자 계정</b>·<b>분석</b>은 개발자만 쓸 수 있습니다.</p></div></div>
+      <div class="panel tbl-wrap"><table><thead><tr><th>계정</th><th>등급</th><th>쓸 수 있는 메뉴</th><th>상담 배정</th><th></th></tr></thead><tbody id="teamRows"></tbody></table></div>
       <form id="teamForm" class="panel pad" style="margin-top:18px;display:flex;flex-direction:column;gap:12px;max-width:760px">
         <p style="margin:0;font-weight:700">판매관리자 지정</p>
         <ol class="muted" style="margin:0;padding-left:18px;font-size:13px;line-height:1.7">

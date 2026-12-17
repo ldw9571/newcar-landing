@@ -35,6 +35,8 @@ if (live) {
     async assign(email, role, memo, perms) { must(await sb.rpc('admin_assign', { p_email: email, p_role: role, p_memo: memo || null, p_perms: perms })); },
     async setPerms(uid, perms) { must(await sb.rpc('admin_set_perms', { p_user: uid, p_perms: perms })); },
     async unassign(uid) { must(await sb.rpc('admin_remove', { p_user: uid })); },
+    async staff() { const r = await sb.rpc('staff_list'); return r.error ? null : r.data; },
+    async setStaff(uid, phone, on, order) { must(await sb.rpc('admin_set_staff', { p_user: uid, p_phone: phone, p_assign_on: on, p_order: order })); },
     async resend(leadId) { must(await sb.rpc('sms_resend', { p_lead: leadId })); },
     async cars() { return must(await sb.from('cars').select('*').order('sort').order('created_at', { ascending: false })); },
     async saveCar(row) {
@@ -96,18 +98,23 @@ if (live) {
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
-    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, sms_balance: 2800, sms_low_balance: 3000, sms_worker_seen: new Date(now - 30e3).toISOString(), sms_balance_at: new Date(now - 3600e3).toISOString(), brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00', side_mode: 'dealer', side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기', tv_title: '상담 영상', privacy_name: '', privacy_phone: '', privacy_email: '' },
+    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, sms_balance: 2800, sms_low_balance: 3000, auto_assign: true, assign_sms: true, sms_worker_seen: new Date(now - 30e3).toISOString(), sms_balance_at: new Date(now - 3600e3).toISOString(), brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00', side_mode: 'dealer', side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기', tv_title: '상담 영상', privacy_name: '', privacy_phone: '', privacy_email: '' },
     used: [
       { id: 'u1', encar_id: '41234567', title: '현대 더 뉴 그랜저 2.5 캘리그래피', manufacturer: '현대', model: '그랜저', year_month: '202305', mileage: 18000, fuel: '가솔린', monthly_fee: 69, residual_month: 32, photos: [], status: 'sale', visible: true, encar_url: 'https://fem.encar.com/cars/detail/41234567', contents: '', created_at: new Date(now - 5 * HOUR).toISOString() },
       { id: 'u2', encar_id: '41234568', title: '기아 쏘렌토 하이브리드 시그니처', manufacturer: '기아', model: '쏘렌토', year_month: '202402', mileage: 9000, fuel: '하이브리드', monthly_fee: 85, residual_month: 44, photos: [], status: 'sold', sold_at: new Date(now - 20 * HOUR).toISOString(), visible: true, encar_url: '', contents: '', created_at: new Date(now - 50 * HOUR).toISOString() }
     ],
-    team: [{ user_id: 'demo', email: 'demo@미리보기', role: 'dev', perms: [], memo: '개발자', created_at: new Date(now - 72 * HOUR).toISOString() }]
+    team: [{ user_id: 'demo', email: 'demo@미리보기', role: 'dev', perms: [], memo: '개발자', created_at: new Date(now - 72 * HOUR).toISOString() },
+      { user_id: 's1', email: 'ehfql2005@jungang.local', role: 'sales', perms: ['cars', 'leads', 'leads_all'], memo: '조호정', phone: '01099990000', assign_on: false, assign_order: 100, created_at: new Date(now - 48 * HOUR).toISOString() },
+      { user_id: 's2', email: 'sxn0112@jungang.local', role: 'sales', perms: ['leads'], memo: '김선영', phone: '01011110001', assign_on: true, assign_order: 1, created_at: new Date(now - 40 * HOUR).toISOString() },
+      { user_id: 's3', email: 'son159@jungang.local', role: 'sales', perms: ['leads'], memo: '손현준', phone: '', assign_on: true, assign_order: 2, created_at: new Date(now - 30 * HOUR).toISOString() }]
   };
   api = {
     async session() { return { user: { id: 'demo', email: 'demo@미리보기' } }; },
     async login() {}, async logout() { location.reload(); }, async changePassword() {},
     async me() { const q = new URLSearchParams(location.search); return q.get('role') === 'sales' ? { role: 'sales', perms: (q.get('perms') || 'cars,leads').split(',') } : { role: 'dev', perms: [] }; },
     async team() { return mem.team; },
+    async staff() { return mem.team.map((a, i) => ({ user_id: a.user_id, name: a.memo || showId(a.email), assign_on: !!a.assign_on, assign_order: a.assign_order ?? 100, has_phone: !!a.phone })); },
+    async setStaff(uid, phone, on, order) { Object.assign(mem.team.find((a) => a.user_id === uid), { phone, assign_on: on, assign_order: order }); },
     async assign(email, role, memo, perms) { const t = mem.team.find((x) => x.email === email); if (t) Object.assign(t, { role, perms, memo: memo || t.memo }); else mem.team.push({ user_id: crypto.randomUUID(), email, role, memo, perms, created_at: new Date().toISOString() }); },
     async setPerms(uid, perms) { Object.assign(mem.team.find((x) => x.user_id === uid), { perms }); },
     async unassign(uid) { mem.team = mem.team.filter((x) => x.user_id !== uid); },
@@ -140,9 +147,10 @@ const state = { role: null, perms: [], cars: [], leads: [], settings: null, rang
 
 const VIEWS = ['cars', 'used', 'leads', 'sms', 'theme', 'info', 'analytics', 'team'];
 const VIEW_PERM = { cars: 'cars', used: 'used', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', analytics: '_dev', team: '_dev' };
-const PERM_NAME = { cars: '신차 관리', used: '중고렌트', leads: '상담 목록', sms: '문자 설정', design: '사이트 디자인', info: '사이트 정보' };
+const PERM_NAME = { cars: '신차 관리', used: '중고렌트', leads: '상담 목록', leads_all: '전체 상담·배정', sms: '문자 설정', design: '사이트 디자인', info: '사이트 정보' };
 const ROLE_NAME = { dev: '개발자', sales: '판매관리자' };
-const can = (view) => state.role === 'dev' || state.perms.includes(VIEW_PERM[view]);
+const can = (view) => state.role === 'dev' || state.perms.includes(VIEW_PERM[view]) || (view === 'leads' && state.perms.includes('leads_all'));
+const canAssign = () => state.role === 'dev' || state.perms.includes('leads_all');
 function show(view) {
   if (!can(view)) view = VIEWS.find(can);
   if (!view) return;
@@ -165,7 +173,7 @@ async function boot() {
     await api.logout(); return;
   }
   $('#who').textContent = showId(s.user.email);
-  state.myName = me.memo || showId(s.user.email);
+  state.myName = me.memo || showId(s.user.email); state.uid = s.user.id;
   $$('[data-login-domain]').forEach((el) => { el.textContent = LOGIN_DOMAIN; });
   $('#roleName').textContent = ROLE_NAME[state.role] || '';
   $$('.side [data-view]').forEach((el) => { if (!can(el.dataset.view)) el.remove(); });
@@ -179,6 +187,7 @@ async function boot() {
 /* ---------- 문자 이상 경고 (모든 화면 맨 위 빨간 띠) ---------- */
 async function checkSmsHealth() {
   const box = $('#smsAlert'); if (!box) return;
+  if (!(state.role === 'dev' || state.perms.includes('sms') || state.perms.includes('leads_all'))) { box.classList.add('hidden'); return; }  // 판매자에겐 안 보임
   try {
     const s = await api.settings();
     if (!s || !('sms_balance' in s) && !('sms_worker_seen' in s)) { box.classList.add('hidden'); return; }
@@ -474,7 +483,9 @@ function rangeStart(r) {
   return new Date(Date.now() - 180 * 24 * HOUR);
 }
 async function loadLeads() {
-  state.leads = await api.leads(rangeStart('all').toISOString());
+  const [leads, staff] = await Promise.all([api.leads(rangeStart('all').toISOString()), api.staff ? api.staff() : null]);
+  state.leads = leads; state.staff = staff;
+  if (canAssign()) await refreshAssignSettings(); else renderAssignPanel();
   const t0 = kstDayStart().toISOString(), w0 = rangeStart('week').toISOString(), m0 = rangeStart('month').toISOString();
   const real = state.leads.filter((l) => l.sms_status !== 'blocked_ip');
   const n = (since) => real.filter((l) => l.created_at >= since).length;
@@ -493,7 +504,9 @@ function leadDetail(l) {
 }
 function renderLeads() {
   const since = rangeStart(state.range).toISOString();
-  const list = state.leads.filter((l) => l.created_at >= since && (!state.statusFilter || (l.status || 'new') === state.statusFilter));
+  const af = state.asgFilter || '';
+  const list = state.leads.filter((l) => l.created_at >= since && (!state.statusFilter || (l.status || 'new') === state.statusFilter)
+    && (!af || (af === '_none' ? !l.assignee_id && !l.assignee : l.assignee_id === af)));
   const names = new Set(state.leads.map((l) => l.assignee).filter(Boolean)); if (state.myName) names.add(state.myName);
   $('#assigneeList').innerHTML = [...names].map((n) => `<option value="${esc(n)}">`).join('');
   $('#leadRows').innerHTML = list.length ? list.map((l) => {
@@ -504,7 +517,7 @@ function renderLeads() {
       <td style="white-space:nowrap"><a href="tel:${esc(l.phone)}" style="font-weight:700">${esc(fmtPhone(l.phone))}</a></td>
       <td>${esc(l.customer_type)}</td><td>${esc(l.car_name)}${det ? `<br><small class="muted">${esc(det)}</small>` : ''}${att.length ? `<br><button class="btn btn-sm" type="button" data-docs="${esc(l.id)}">견적서 사진 ${att.length}장 보기</button>` : ''}</td><td class="muted">${esc(l.memo) || '-'}</td>
       <td class="lead-prog"><select class="st st-${esc(l.status || 'new')}" data-lstatus="${esc(l.id)}" aria-label="진행 상태">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${(l.status || 'new') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-        <input class="asg" list="assigneeList" data-lasg="${esc(l.id)}" value="${esc(l.assignee || '')}" placeholder="담당자" maxlength="20" aria-label="담당자">${l.contracted_at ? `<small class="muted">계약 ${fmtTime(l.contracted_at)}</small>` : ''}</td>
+        ${asgControl(l)}${l.contracted_at ? `<small class="muted">계약 ${fmtTime(l.contracted_at)}</small>` : ''}</td>
       <td><span class="pill ${cls}" ${l.sms_error ? `title="${esc(l.sms_error)}"` : ''}>${lab}</span>${l.sms_body && RESENDABLE.includes(l.sms_status) ? `<br><button class="btn btn-sm" type="button" data-resend="${esc(l.id)}" style="margin-top:4px">다시 보내기</button>` : ''}</td></tr>`;
   }).join('') : '<tr><td colspan="9" class="muted" style="padding:40px;text-align:center">이 기간에 들어온 신청이 없습니다.</td></tr>';
 }
@@ -524,17 +537,61 @@ $('#leadRows').addEventListener('click', async (e) => {
   catch (err) { body.innerHTML = `<p class="muted">사진을 열지 못했어요: ${esc(err.message)}</p>`; }
 });
 $('#docClose').addEventListener('click', () => $('#docDlg').close());
+// 담당자 칸: 배정 권한이 있으면 판매자 고르기, 없으면 이름만
+function asgControl(l) {
+  if (canAssign() && state.staff) {
+    const opts = state.staff.map((p) => `<option value="${esc(p.user_id)}" ${l.assignee_id === p.user_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    return `<select class="asg-sel" data-lasg="${esc(l.id)}" aria-label="담당자"><option value="">미배정${l.assignee && !l.assignee_id ? ` (${esc(l.assignee)})` : ''}</option>${opts}</select>`;
+  }
+  if (canAssign()) return `<input class="asg" list="assigneeList" data-lasg="${esc(l.id)}" value="${esc(l.assignee || '')}" placeholder="담당자" maxlength="20" aria-label="담당자">`;
+  return `<span class="asg-name">${esc(l.assignee || '미배정')}</span>`;
+}
+function renderAssignPanel() {
+  const box = $('#assignPanel'), fsel = $('#leadAsgFilter');
+  const s = state.settings || {};
+  const staff = state.staff || [];
+  fsel.hidden = !canAssign();
+  fsel.innerHTML = '<option value="">담당자 전체</option><option value="_none">미배정</option>' + staff.map((p) => `<option value="${esc(p.user_id)}">${esc(p.name)}</option>`).join('');
+  fsel.value = state.asgFilter || '';
+  if (!canAssign() || !state.staff) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const pool = staff.filter((p) => p.assign_on);
+  $('#assignInfo').innerHTML = pool.length
+    ? `배정 순서: ${pool.map((p, i) => `${i + 1}. ${esc(p.name)}${p.has_phone ? '' : ' <span class="bad-num">(휴대폰 없음)</span>'}`).join(' → ')}${state.role === 'dev' ? ' · <a href="#team" data-go-team>순서·대상 바꾸기</a>' : ''}`
+    : `배정 대상 판매자가 없어요.${state.role === 'dev' ? ' <a href="#team" data-go-team>관리자 계정</a>에서 "배정 대상"을 체크해 주세요.' : ' 개발자에게 요청해 주세요.'}`;
+}
+async function refreshAssignSettings() {
+  try { state.settings = await api.settings(); } catch { /* */ }
+  const s = state.settings || {};
+  $('#autoAssign').checked = !!s.auto_assign; $('#assignSms').checked = s.assign_sms !== false;
+  $('#autoAssign').disabled = $('#assignSms').disabled = !('auto_assign' in s);
+  renderAssignPanel();
+}
+$('#assignPanel').addEventListener('click', (e) => { if (e.target.closest('[data-go-team]')) { e.preventDefault(); show('team'); } });
+$('#assignSave').addEventListener('click', async () => {
+  if (!('auto_assign' in (state.settings || {}))) return toast('Supabase에서 supabase/018_assign.sql을 먼저 실행해 주세요');
+  const patch = { auto_assign: $('#autoAssign').checked, assign_sms: $('#assignSms').checked };
+  if (patch.auto_assign && !(state.staff || []).some((p) => p.assign_on)) toast('배정 대상 판매자가 없어서 자동 배정이 되지 않아요');
+  try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast(`자동 배정 ${patch.auto_assign ? '켜짐' : '꺼짐'} · 배정 문자 ${patch.assign_sms ? '켜짐' : '꺼짐'}`); }
+  catch (err) { toast('저장 실패: ' + err.message); }
+});
+$('#leadAsgFilter').addEventListener('change', (e) => { state.asgFilter = e.target.value; renderLeads(); });
+
 // 진행 상태·담당자 바꾸면 바로 저장 (계약으로 바꾸면 계약일이 자동으로 찍힘)
 $('#leadRows').addEventListener('change', async (e) => {
   const st = e.target.closest('[data-lstatus]'), as = e.target.closest('[data-lasg]');
   const id = (st || as)?.dataset.lstatus || (st || as)?.dataset.lasg; if (!id) return;
   const l = state.leads.find((x) => String(x.id) === id); if (!l) return;
-  const patch = st ? { status: st.value } : { assignee: as.value.trim() || null };
-  if (st && !l.assignee && state.myName) patch.assignee = state.myName;   // 담당자가 없으면 바꾼 사람이 담당
+  const patch = st ? { status: st.value } : as.tagName === 'SELECT' ? { assignee_id: as.value || null } : { assignee: as.value.trim() || null };
+  if (as && as.tagName === 'SELECT') {
+    const who = (state.staff || []).find((p) => p.user_id === as.value);
+    if (!confirm(who ? `이 상담을 ${who.name}님에게 배정할까요?${state.settings?.assign_sms !== false && who.has_phone ? ' (배정 문자가 가요)' : ''}` : '배정을 해제할까요?')) { renderLeads(); return; }
+  }
   try {
     await api.updateLead(id, patch); Object.assign(l, patch);
     if (st) { const fresh = (await api.leads(l.created_at)).find((x) => String(x.id) === id); if (fresh) Object.assign(l, fresh); }
     renderLeads(); toast(st ? `진행 상태: ${STATUS[patch.status]}` : '담당자를 저장했습니다');
+    if (!st && 'assignee_id' in patch) { const fresh = (await api.leads(l.created_at)).find((x) => String(x.id) === id); if (fresh) { Object.assign(l, fresh); renderLeads(); } }
   } catch (err) { toast('저장 실패: ' + err.message); renderLeads(); }
 });
 $('#leadStatusFilter').addEventListener('change', (e) => { state.statusFilter = e.target.value; renderLeads(); });
@@ -884,14 +941,24 @@ async function loadTeam() {
     <td>${esc(showId(a.email) || a.user_id)}<br><small class="muted">${esc(a.memo || '')}</small></td>
     <td><span class="pill ${dev ? 'p-ok' : 'p-gray'}">${ROLE_NAME[a.role || 'dev']}</span></td>
     <td><div class="perms">${dev ? '<span class="muted" style="font-size:13px">모든 메뉴 + 관리자 계정</span>' : permBoxes(a.perms || ['cars', 'leads'])}</div></td>
-    <td>${a.created_at ? fmtTime(a.created_at) : ''}</td>
-    <td>${dev ? '' : `<div style="display:flex;gap:6px"><button class="btn btn-sm" type="button" data-perms-save>권한 저장</button><button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(showId(a.email))}">해제</button></div>`}</td></tr>`;
+    <td class="staff-cell"><label class="chk"><input type="checkbox" data-st-on ${a.assign_on ? 'checked' : ''}>배정 대상</label>
+      <input data-st-phone inputmode="tel" maxlength="13" placeholder="휴대폰 (배정 문자)" value="${esc(fmtPhone(a.phone || ''))}">
+      <label class="st-ord">순서 <input data-st-order type="number" min="1" max="999" value="${esc(a.assign_order ?? 100)}"></label></td>
+    <td>${dev ? '<button class="btn btn-sm" type="button" data-perms-save>저장</button>' : `<div style="display:flex;gap:6px"><button class="btn btn-sm" type="button" data-perms-save>저장</button><button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(showId(a.email))}">해제</button></div>`}</td></tr>`;
   }).join('') || '<tr><td colspan="5" class="muted">등록된 관리자가 없어요</td></tr>';
 }
 $('#teamRows').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-perms-save]'); if (!b) return;
   const tr = b.closest('tr'); const perms = $$('.perms input:checked', tr).map((i) => i.value);
-  try { await api.setPerms(tr.dataset.uid, perms); toast('권한을 저장했습니다. 그 계정이 다시 로그인하면 적용돼요'); await loadTeam(); }
+  const phone = $('[data-st-phone]', tr).value.replace(/[^0-9]/g, ''), on = $('[data-st-on]', tr).checked, order = Math.max(1, Math.round(Number($('[data-st-order]', tr).value) || 100));
+  if (phone && !/^0\d{8,10}$/.test(phone)) return toast('휴대폰 번호를 확인해 주세요');
+  if (on && !phone) toast('휴대폰이 없으면 배정은 되지만 배정 문자는 안 가요');
+  try {
+    if ($('.perms input', tr)) await api.setPerms(tr.dataset.uid, perms);
+    try { await api.setStaff(tr.dataset.uid, phone, on, order); }
+    catch (err) { if (/function|schema cache/i.test(err.message)) throw new Error('상담 배정은 Supabase에서 supabase/018_assign.sql을 먼저 실행해 주세요'); throw err; }
+    toast('저장했습니다. 권한은 그 계정이 다시 로그인하면 적용돼요'); await loadTeam();
+  }
   catch (err) { toast('저장 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/007_permissions.sql을 먼저 실행해 주세요' : '')); }
 });
 $('#newPerms').innerHTML = permBoxes(['cars', 'leads']);

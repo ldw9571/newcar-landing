@@ -46,6 +46,8 @@ export function sellerRow(encarId, c) {
  *  photo   {encar_id, seq, data(base64)}     사진 1장 올리기 (seq 순서로 정렬)
  *  thumb   {encar_id, data(base64)}          목록용 작은 사진
  *  status  {encar_id, status:'sold'|'sale'}  판매완료 / 다시 판매중
+ *  hide    {encar_id}                        숨김 (같은 차량번호 중복 등)
+ *  show    {encar_id}                        숨김 풀기
  *  prune   {encar_id, keep:1}                판매완료 차 사진 정리 (앞 keep장만 남김)
  *  sellers {items:[{encar_id,seller_id,seller_name}]}  어느 판매자 계정 차인지 (관리자만 보임)
  *  list    {}                                사이트에 있는 엔카 차량 목록
@@ -118,6 +120,13 @@ export async function handleUsedSync(body, token, deps) {
     const car = await deps.db.getUsed(encarId);
     if (!car) return { status: 200, body: { ok: true, skipped: true } };
     if (car.status !== st) await deps.db.patchUsed(encarId, { status: st, sold_at: st === 'sold' ? now : null, updated_at: now });
+    return { status: 200, body: { ok: true } };
+  }
+  if (body.action === 'hide' || body.action === 'show') {
+    const car = await deps.db.getUsed(encarId);
+    if (!car) return { status: 200, body: { ok: true, skipped: true } };
+    const visible = body.action === 'show';
+    if (car.visible !== visible) await deps.db.patchUsed(encarId, { visible, updated_at: now });
     return { status: 200, body: { ok: true } };
   }
   return { status: 400, body: { ok: false, error: 'action' } };

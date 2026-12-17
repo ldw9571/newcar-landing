@@ -126,3 +126,16 @@ test('사용량 조회', async () => {
   const r = await handleUsedSync({ action: 'usage' }, TOKEN, deps(m));
   assert.deepEqual(r.body, { ok: true, buckets: { 'used-photos': 123 }, db_bytes: 456 });
 });
+
+test('hide/show: 중복 차량 숨김과 숨김 풀기', async () => {
+  const { handleUsedSync } = await import('../netlify/lib/used.mjs');
+  const patches = [];
+  let car = { encar_id: '41234567', visible: true };
+  const deps = { token: 'tk-0123456789abcdef', now: () => 0, db: { getUsed: async () => car, patchUsed: async (id, p) => { patches.push([id, p]); car = { ...car, ...p }; } } };
+  const a = await handleUsedSync({ action: 'hide', encar_id: '41234567' }, 'tk-0123456789abcdef', deps);
+  assert.equal(a.status, 200); assert.equal(car.visible, false);
+  await handleUsedSync({ action: 'hide', encar_id: '41234567' }, 'tk-0123456789abcdef', deps);
+  assert.equal(patches.length, 1);
+  await handleUsedSync({ action: 'show', encar_id: '41234567' }, 'tk-0123456789abcdef', deps);
+  assert.equal(car.visible, true);
+});

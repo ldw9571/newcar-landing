@@ -51,6 +51,50 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   }
 
+  /* ---------- 방문 수·유입 경로 (분석용, 개인 정보 없이 하루 합계만) ---------- */
+  // 처음 들어온 경로를 30일 기억 → 신청할 때 같이 보냄 (네이버 광고 키워드 등)
+  function sourceOf() {
+    var p = new URLSearchParams(location.search), ref = '';
+    try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    if (ref === location.hostname) ref = '';
+    var kw = p.get('n_keyword') || p.get('n_query') || p.get('utm_term') || p.get('keyword') || '';
+    var src = '';
+    if (p.get('n_media') || p.get('n_keyword') || p.get('n_ad') || /naver/i.test(p.get('utm_source') || '') && /cpc|ad|powerlink/i.test(p.get('utm_medium') || '')) src = 'naver_ad';
+    else if (p.get('utm_source')) src = ({ naver: 'naver', google: 'google', daum: 'daum', kakao: 'kakao', instagram: 'instagram', youtube: 'youtube' })[p.get('utm_source').toLowerCase()] || 'other';
+    else if (/naver\./.test(ref)) src = 'naver';
+    else if (/google\./.test(ref)) src = 'google';
+    else if (/daum\.|kakao\./.test(ref)) src = /kakao/.test(ref) ? 'kakao' : 'daum';
+    else if (/instagram\./.test(ref)) src = 'instagram';
+    else if (/youtube\.|youtu\.be/.test(ref)) src = 'youtube';
+    else if (ref) src = 'other';
+    return src ? { source: src, keyword: kw.slice(0, 40) } : null;
+  }
+  var visit = (function () {
+    var now = Date.now(), first = null, sess = null, isNew = false;
+    try {
+      first = JSON.parse(localStorage.getItem('visit-first') || 'null');
+      sess = JSON.parse(sessionStorage.getItem('visit-sess') || 'null');
+      var found = sourceOf();
+      if (!sess) sess = found || { source: 'direct', keyword: '' };
+      else if (found) sess = found;                                // 같은 탭에서 광고를 다시 누르고 온 경우
+      sessionStorage.setItem('visit-sess', JSON.stringify(sess));
+      if (!first || now - first.at > 30 * 864e5) first = { source: sess.source, keyword: sess.keyword, landing: location.pathname, at: now };
+      localStorage.setItem('visit-first', JSON.stringify(first));
+      var last = Number(localStorage.getItem('visit-day') || 0), day = Math.floor((now + 9 * 36e5) / 864e5);
+      isNew = last !== day; localStorage.setItem('visit-day', String(day));   // 하루 1번만 방문자로 셈
+    } catch (e) { sess = sess || { source: 'direct', keyword: '' }; first = first || { source: sess.source, keyword: sess.keyword, landing: location.pathname }; }
+    return { sess: sess, first: first, isNew: isNew };
+  })();
+  function trackVisit() {
+    if (!live) return;
+    if (/[?&]notrack=1/.test(location.search)) return;
+    fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/track_visit', {
+      method: 'POST', keepalive: true,
+      headers: { apikey: cfg.supabaseAnonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_path: location.pathname, p_source: visit.sess.source, p_keyword: visit.sess.keyword || '', p_new: visit.isNew })
+    }).catch(function () {});
+  }
+
   function applyTheme(t) {
     t = LEGACY[t] || t;
     if (THEMES.indexOf(t) < 0) return;
@@ -300,7 +344,8 @@
         kind: form.getAttribute('data-kind') || 'quote',
         name: name, phone: tel, customer_type: String(fd.get('customer_type') || '개인'),
         car_id: /^demo-/.test(carId) ? '' : carId, car_name: carName(carId), memo: String(fd.get('memo') || ''),
-        company: String(fd.get('company') || ''), elapsed_ms: Date.now() - pageLoadedAt, agree: true
+        company: String(fd.get('company') || ''), elapsed_ms: Date.now() - pageLoadedAt, agree: true,
+        source: visit.first.source || visit.sess.source, keyword: visit.first.keyword || visit.sess.keyword || '', landing: visit.first.landing || ''
       };
       var btn = $('button[type="submit"]', form);
       btn.disabled = true; msg.textContent = '접수 중입니다…'; msg.className = 'form-msg';
@@ -725,6 +770,7 @@
 
   function init() {
     fillStatic();
+    trackVisit();
     // 목록 페이지: 주소의 조건(분류·검색·정렬·페이지)을 그대로 이어받음
     state.cat = ['국산', '수입', '전기'].indexOf(qs('cat')) >= 0 ? qs('cat') : '전체';
     state.q = qs('q'); state.sort = qs('sort') || 'rec'; state.page = Math.max(1, Number(qs('page')) || 1);

@@ -64,6 +64,8 @@ export function decodeImage(f) {
   return null;
 }
 
+const SOURCES = ['naver_ad', 'naver', 'google', 'daum', 'kakao', 'instagram', 'youtube', 'direct', 'other'];
+
 export function validate(body) {
   const name = clean(body.name, 20);
   const phone = normPhone(body.phone);
@@ -85,7 +87,10 @@ export function validate(body) {
     if (!files.length) return { error: '견적서 사진을 1장 이상 올려 주세요.' };
     if (files.some((f) => !f)) return { error: '사진은 jpg·png 형식, 3MB 이하로 올려 주세요.' };
   }
-  return { lead: { kind, name, phone, customer_type, car_id, used_car_id, detail, car_name: clean(body.car_name, 40) || '상담 후 결정', memo: clean(body.memo, 200) }, files };
+  // 유입 경로 (분석용): 정해진 값만, 키워드·첫 페이지는 짧게
+  const source = SOURCES.includes(body.source) ? body.source : '';
+  const keyword = clean(body.keyword, 40), landing = clean(body.landing, 60).split(/[?#]/)[0].replace(/[^a-zA-Z0-9/._-]/g, '');
+  return { lead: { kind, name, phone, customer_type, car_id, used_car_id, detail, car_name: clean(body.car_name, 40) || '상담 후 결정', memo: clean(body.memo, 200), source, keyword, landing }, files };
 }
 
 // 한국 날짜 'YYYY-MM-DD'
@@ -119,6 +124,15 @@ async function notify(type, s, deps, now, extra) {
  * 반환: { status, body }
  */
 // DB에 넣을 행: 기본 상담이면 새 칸(009 SQL)을 빼서, SQL을 아직 안 돌린 DB에서도 동작
+// 분석용 칸(017)이 아직 없는 DB여도 신청은 받도록: 실패하면 그 칸만 빼고 다시 저장
+async function insertSafe(db, row) {
+  try { return await db.insertLead(row); } catch (e) {
+    if (!/source|keyword|landing|column/i.test(String(e && e.message || e))) throw e;
+    const { source, keyword, landing, ...base } = row;
+    return db.insertLead(base);
+  }
+}
+
 function rowOf(lead) {
   const r = { ...lead };
   if (r.kind === 'quote') { delete r.kind; delete r.detail; delete r.attachments; delete r.used_car_id; }
@@ -144,7 +158,7 @@ export async function handleLead(body, ip, deps) {
   const ipCount = await deps.db.countByIp(ip_hash, new Date(now - HOUR).toISOString());
   if (ipCount >= s.ip_per_hour) {
     // 기록은 상한의 3배까지만 남김 (DB가 장난 신청으로 가득 차지 않게)
-    if (ipCount < s.ip_per_hour * 3) await deps.db.insertLead({ ...rowOf(lead), ip_hash, sms_status: 'blocked_ip' });
+    if (ipCount < s.ip_per_hour * 3) await insertSafe(deps.db, { ...rowOf(lead), ip_hash, sms_status: 'blocked_ip' });
     await notify('blocked_ip', s, deps, now);
     return { status: 429, body: { ok: false, message: '신청이 너무 많습니다. 잠시 후 다시 시도하시거나 전화로 문의해 주세요.' } };
   }
@@ -171,7 +185,7 @@ export async function handleLead(body, ip, deps) {
 
   // 먼저 저장 → 문자 실패해도 신청은 남음
   const sms_body = buildSmsText(lead, s.sms_format);
-  const saved = await deps.db.insertLead({ ...rowOf(lead), ip_hash, sms_status: 'pending', sms_body });
+  const saved = await insertSafe(deps.db, { ...rowOf(lead), ip_hash, sms_status: 'pending', sms_body });
 
   let sms_status, sms_error = null;
   const recipients = (s.sms_recipients || []).map(normPhone).filter((p) => /^01\d{8,9}$|^0\d{8,10}$/.test(p));

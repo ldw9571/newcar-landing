@@ -30,7 +30,7 @@ if (live) {
     async login(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
     async logout() { await sb.auth.signOut(); },
     async changePassword(pw) { must(await sb.auth.updateUser({ password: pw })); },
-    async me(uid) { const r = must(await sb.from('admins').select('*').eq('user_id', uid).maybeSingle()); return r ? { role: r.role || 'dev', perms: r.perms || ['cars', 'leads'] } : null; },
+    async me(uid) { const r = must(await sb.from('admins').select('*').eq('user_id', uid).maybeSingle()); return r ? { role: r.role || 'dev', perms: r.perms || ['cars', 'leads'], memo: r.memo || '' } : null; },
     async team() { return must(await sb.from('admins').select('*').order('created_at')); },
     async assign(email, role, memo, perms) { must(await sb.rpc('admin_assign', { p_email: email, p_role: role, p_memo: memo || null, p_perms: perms })); },
     async setPerms(uid, perms) { must(await sb.rpc('admin_set_perms', { p_user: uid, p_perms: perms })); },
@@ -50,6 +50,15 @@ if (live) {
       return sb.storage.from('car-images').getPublicUrl(path).data.publicUrl;
     },
     async usedList() { return must(await sb.from('used_cars').select('*').order('sort').order('created_at', { ascending: false }).limit(2000)); },
+    async leadsAll(sinceIso) {
+      const out = []; for (let from = 0; ; from += 1000) {
+        const part = must(await sb.from('leads').select('id,created_at,kind,car_id,used_car_id,car_name,customer_type,detail,sms_status,status,assignee,contracted_at,source,keyword').gte('created_at', sinceIso).order('created_at').range(from, from + 999));
+        out.push(...part); if (part.length < 1000) return out;
+      }
+    },
+    async visits(sinceDay) { const r = await sb.from('visit_daily').select('*').gte('day', sinceDay).limit(20000); if (r.error) throw new Error(r.error.message); return r.data; },
+    async costs() { const r = await sb.from('monthly_costs').select('*'); return r.error ? null : r.data; },
+    async saveCost(month, ad_cost) { must(await sb.from('monthly_costs').upsert({ month, ad_cost, updated_at: new Date().toISOString() })); },
     async usedSellers() { const r = await sb.from('used_car_sellers').select('encar_id,seller_id,seller_name').limit(5000); return r.error ? [] : r.data; },
     async saveUsed(row) {
       row.updated_at = new Date().toISOString();
@@ -64,6 +73,7 @@ if (live) {
       return sb.storage.from('used-photos').getPublicUrl(path).data.publicUrl;
     },
     async docUrls(paths) { const r = must(await sb.storage.from('quote-docs').createSignedUrls(paths, 600)); return r.map((x) => x.signedUrl); },
+    async updateLead(id, patch) { must(await sb.from('leads').update(patch).eq('id', id)); },
     async leads(sinceIso) { return must(await sb.from('leads').select('*').gte('created_at', sinceIso).order('created_at', { ascending: false }).limit(1000)); },
     async settings() { return must(await sb.from('settings').select('*').eq('id', 1).single()); },
     async saveSettings(patch) { must(await sb.from('settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1)); }
@@ -108,12 +118,17 @@ if (live) {
     async upload(file) { return URL.createObjectURL(file); },
     async usedList() { return [...mem.used]; },
     async usedSellers() { return []; },
+    async leadsAll(since) { return demoAna().leads.filter((l) => l.created_at >= since); },
+    async visits(sinceDay) { return demoAna().visits.filter((v) => v.day >= sinceDay); },
+    async costs() { return demoAna().costs; },
+    async saveCost(month, ad_cost) { const c = demoAna().costs.find((x) => x.month === month); if (c) c.ad_cost = ad_cost; else demoAna().costs.push({ month, ad_cost }); },
     async saveUsed(row) { if (row.id) { Object.assign(mem.used.find((u) => u.id === row.id), row); return row; } row.id = crypto.randomUUID(); row.created_at = new Date().toISOString(); mem.used.unshift(row); return row; },
     async patchUsed(id, p) { Object.assign(mem.used.find((u) => u.id === id), p); },
     async deleteUsed(id) { mem.used = mem.used.filter((u) => u.id !== id); },
     async uploadUsed(file) { return URL.createObjectURL(file); },
     async docUrls(paths) { return paths.map(() => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#EEF1F5"/><text x="300" y="200" text-anchor="middle" font-size="24" fill="#5B677A">미리보기: 견적서 사진 자리</text></svg>')); },
     async leads(since) { return mem.leads.filter((l) => l.created_at >= since); },
+    async updateLead(id, p) { const l = mem.leads.find((x) => x.id === id); if (l) { if (p.status && p.status !== l.status) { l.status_at = new Date().toISOString(); l.contracted_at = ['contracted', 'delivered'].includes(p.status) ? (l.contracted_at || new Date().toISOString()) : null; } Object.assign(l, p); } },
     async settings() { return { ...mem.settings }; },
     async resend(id) { const l = mem.leads.find((x) => x.id === id); if (l) l.sms_status = 'queued'; },
     async saveSettings(p) { Object.assign(mem.settings, p); }
@@ -123,8 +138,8 @@ if (live) {
 /* ---------- 화면 전환 / 로그인 ---------- */
 const state = { role: null, perms: [], cars: [], leads: [], settings: null, range: 'all', editing: null, pickedTheme: null, pendingImage: null };
 
-const VIEWS = ['cars', 'used', 'leads', 'sms', 'theme', 'info', 'team'];
-const VIEW_PERM = { cars: 'cars', used: 'used', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', team: '_dev' };
+const VIEWS = ['cars', 'used', 'leads', 'sms', 'theme', 'info', 'analytics', 'team'];
+const VIEW_PERM = { cars: 'cars', used: 'used', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', analytics: '_dev', team: '_dev' };
 const PERM_NAME = { cars: '신차 관리', used: '중고렌트', leads: '상담 목록', sms: '문자 설정', design: '사이트 디자인', info: '사이트 정보' };
 const ROLE_NAME = { dev: '개발자', sales: '판매관리자' };
 const can = (view) => state.role === 'dev' || state.perms.includes(VIEW_PERM[view]);
@@ -134,7 +149,7 @@ function show(view) {
   $$('[data-section]').forEach((s) => s.classList.toggle('hidden', s.dataset.section !== view));
   $$('.side [data-view]').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   history.replaceState(null, '', '#' + view);
-  ({ cars: loadCars, used: loadUsed, leads: loadLeads, sms: loadSms, theme: loadTheme, info: loadInfo, team: loadTeam })[view]?.().catch((e) => toast('불러오기 실패: ' + e.message));
+  ({ cars: loadCars, used: loadUsed, leads: loadLeads, sms: loadSms, theme: loadTheme, info: loadInfo, analytics: loadAnalytics, team: loadTeam })[view]?.().catch((e) => toast('불러오기 실패: ' + e.message));
 }
 
 async function boot() {
@@ -150,6 +165,7 @@ async function boot() {
     await api.logout(); return;
   }
   $('#who').textContent = showId(s.user.email);
+  state.myName = me.memo || showId(s.user.email);
   $$('[data-login-domain]').forEach((el) => { el.textContent = LOGIN_DOMAIN; });
   $('#roleName').textContent = ROLE_NAME[state.role] || '';
   $$('.side [data-view]').forEach((el) => { if (!can(el.dataset.view)) el.remove(); });
@@ -466,6 +482,9 @@ async function loadLeads() {
   $('#kpis').innerHTML = [['오늘 신청', n(t0)], ['최근 7일', n(w0)], ['이번 달', n(m0)], ['오늘 막힌 신청 (중복·과다)', blocked]].map(([k, v]) => `<div class="kpi"><small>${k}</small><b>${v}건</b></div>`).join('');
   renderLeads();
 }
+const STATUS = { new: '신규', consulting: '상담중', contracted: '계약', delivered: '출고', canceled: '취소' };
+state.statusFilter = '';
+const SRC_NAME = { naver_ad: '네이버 광고', naver: '네이버 검색', google: '구글', daum: '다음', kakao: '카카오', instagram: '인스타그램', youtube: '유튜브', direct: '직접 방문', other: '기타' };
 const KIND = { quote: ['상담', ''], self: ['셀프견적', 'k-self'], verify: ['견적검증', 'k-verify'], used: ['중고렌트', 'k-used'] };
 function leadDetail(l) {
   const d = l.detail || {};
@@ -474,7 +493,9 @@ function leadDetail(l) {
 }
 function renderLeads() {
   const since = rangeStart(state.range).toISOString();
-  const list = state.leads.filter((l) => l.created_at >= since);
+  const list = state.leads.filter((l) => l.created_at >= since && (!state.statusFilter || (l.status || 'new') === state.statusFilter));
+  const names = new Set(state.leads.map((l) => l.assignee).filter(Boolean)); if (state.myName) names.add(state.myName);
+  $('#assigneeList').innerHTML = [...names].map((n) => `<option value="${esc(n)}">`).join('');
   $('#leadRows').innerHTML = list.length ? list.map((l) => {
     const [lab, cls] = SMS_LABEL[l.sms_status] || [l.sms_status, 'p-gray'];
     const [kn, kc] = KIND[l.kind || 'quote'] || KIND.quote;
@@ -482,8 +503,10 @@ function renderLeads() {
     return `<tr><td style="white-space:nowrap">${fmtTime(l.created_at)}</td><td><span class="kind ${kc}">${kn}</span></td><td><b>${esc(l.name)}</b></td>
       <td style="white-space:nowrap"><a href="tel:${esc(l.phone)}" style="font-weight:700">${esc(fmtPhone(l.phone))}</a></td>
       <td>${esc(l.customer_type)}</td><td>${esc(l.car_name)}${det ? `<br><small class="muted">${esc(det)}</small>` : ''}${att.length ? `<br><button class="btn btn-sm" type="button" data-docs="${esc(l.id)}">견적서 사진 ${att.length}장 보기</button>` : ''}</td><td class="muted">${esc(l.memo) || '-'}</td>
+      <td class="lead-prog"><select class="st st-${esc(l.status || 'new')}" data-lstatus="${esc(l.id)}" aria-label="진행 상태">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${(l.status || 'new') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <input class="asg" list="assigneeList" data-lasg="${esc(l.id)}" value="${esc(l.assignee || '')}" placeholder="담당자" maxlength="20" aria-label="담당자">${l.contracted_at ? `<small class="muted">계약 ${fmtTime(l.contracted_at)}</small>` : ''}</td>
       <td><span class="pill ${cls}" ${l.sms_error ? `title="${esc(l.sms_error)}"` : ''}>${lab}</span>${l.sms_body && RESENDABLE.includes(l.sms_status) ? `<br><button class="btn btn-sm" type="button" data-resend="${esc(l.id)}" style="margin-top:4px">다시 보내기</button>` : ''}</td></tr>`;
-  }).join('') : '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">이 기간에 들어온 신청이 없습니다.</td></tr>';
+  }).join('') : '<tr><td colspan="9" class="muted" style="padding:40px;text-align:center">이 기간에 들어온 신청이 없습니다.</td></tr>';
 }
 $('#leadRows').addEventListener('click', async (e) => {
   const rs = e.target.closest('[data-resend]');
@@ -501,14 +524,28 @@ $('#leadRows').addEventListener('click', async (e) => {
   catch (err) { body.innerHTML = `<p class="muted">사진을 열지 못했어요: ${esc(err.message)}</p>`; }
 });
 $('#docClose').addEventListener('click', () => $('#docDlg').close());
+// 진행 상태·담당자 바꾸면 바로 저장 (계약으로 바꾸면 계약일이 자동으로 찍힘)
+$('#leadRows').addEventListener('change', async (e) => {
+  const st = e.target.closest('[data-lstatus]'), as = e.target.closest('[data-lasg]');
+  const id = (st || as)?.dataset.lstatus || (st || as)?.dataset.lasg; if (!id) return;
+  const l = state.leads.find((x) => String(x.id) === id); if (!l) return;
+  const patch = st ? { status: st.value } : { assignee: as.value.trim() || null };
+  if (st && !l.assignee && state.myName) patch.assignee = state.myName;   // 담당자가 없으면 바꾼 사람이 담당
+  try {
+    await api.updateLead(id, patch); Object.assign(l, patch);
+    if (st) { const fresh = (await api.leads(l.created_at)).find((x) => String(x.id) === id); if (fresh) Object.assign(l, fresh); }
+    renderLeads(); toast(st ? `진행 상태: ${STATUS[patch.status]}` : '담당자를 저장했습니다');
+  } catch (err) { toast('저장 실패: ' + err.message); renderLeads(); }
+});
+$('#leadStatusFilter').addEventListener('change', (e) => { state.statusFilter = e.target.value; renderLeads(); });
 $('#leadFilters').addEventListener('click', (e) => {
   const b = e.target.closest('[data-range]'); if (!b) return;
   state.range = b.dataset.range; $$('#leadFilters button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); renderLeads();
 });
 $('#csv').addEventListener('click', () => {
   const since = rangeStart(state.range).toISOString();
-  const rows = [['신청시각', '종류', '이름', '연락처', '구분', '희망차종', '조건', '문의내용', '문자']].concat(
-    state.leads.filter((l) => l.created_at >= since).map((l) => [fmtTime(l.created_at), (KIND[l.kind || 'quote'] || KIND.quote)[0], l.name, fmtPhone(l.phone), l.customer_type, l.car_name, leadDetail(l), l.memo, (SMS_LABEL[l.sms_status] || [l.sms_status])[0]]));
+  const rows = [['신청시각', '종류', '이름', '연락처', '구분', '희망차종', '조건', '문의내용', '진행', '담당', '계약일', '유입', '키워드', '문자']].concat(
+    state.leads.filter((l) => l.created_at >= since).map((l) => [fmtTime(l.created_at), (KIND[l.kind || 'quote'] || KIND.quote)[0], l.name, fmtPhone(l.phone), l.customer_type, l.car_name, leadDetail(l), l.memo, STATUS[l.status || 'new'], l.assignee, l.contracted_at ? fmtTime(l.contracted_at) : '', SRC_NAME[l.source] || l.source || '', l.keyword || '', (SMS_LABEL[l.sms_status] || [l.sms_status])[0]]));
   const csv = '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `상담목록_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
@@ -874,3 +911,296 @@ teamForm.addEventListener('submit', async (e) => {
 });
 
 boot().catch((e) => { document.body.insertAdjacentHTML('afterbegin', `<p class="demo">관리자 화면을 여는 중 오류: ${esc(e.message)}</p>`); });
+
+// 미리보기 모드용 예시 분석 데이터 (실제 사이트에서는 쓰지 않음)
+let _demoAna = null;
+function demoAna() {
+  if (_demoAna) return _demoAna;
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pick = (arr, w) => { let x = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < arr.length; i++) { x -= w[i]; if (x < 0) return arr[i]; } return arr.at(-1); };
+  const cars = ['KIA 쏘렌토 하이브리드', 'HYUNDAI 그랜저', 'KIA 카니발', 'GENESIS GV70', 'HYUNDAI 투싼', 'TESLA 모델Y', 'BMW 520i', 'KIA EV6', 'KIA 레이'];
+  const price = { 'KIA 쏘렌토 하이브리드': 450000, 'HYUNDAI 그랜저': 520000, 'KIA 카니발': 610000, 'GENESIS GV70': 740000, 'HYUNDAI 투싼': 390000, 'TESLA 모델Y': 480000, 'BMW 520i': 690000, 'KIA EV6': 470000, 'KIA 레이': 260000 };
+  const src = ['naver_ad', 'naver', 'direct', 'instagram', 'google', 'kakao'], kws = ['쏘렌토 장기렌트', '신차 장기렌트', '카니발 장기렌트', 'SK렌터카 장기렌트', '장기렌트 저렴한곳', '그랜저 렌트'];
+  const staff = ['조호정', '이동우', '김선영', ''];
+  const leads = [], now = Date.now();
+  for (let i = 0; i < 170; i++) {
+    const daysAgo = Math.floor(rnd() * 75), hour = pick([9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 1], [3, 5, 6, 4, 5, 6, 5, 5, 6, 6, 7, 9, 10, 8, 4, 1]);
+    const d = new Date(now - daysAgo * 24 * HOUR); d.setUTCHours(hour - 9, Math.floor(rnd() * 60));
+    if (d > now) d.setUTCDate(d.getUTCDate() - 1);
+    const car = pick(cars, [9, 7, 6, 4, 5, 4, 2, 3, 2]), kind = pick(['quote', 'self', 'verify', 'used'], [6, 3, 1, 1]);
+    const status = daysAgo < 2 ? pick(['new', 'consulting'], [3, 2]) : pick(['new', 'consulting', 'contracted', 'delivered', 'canceled'], [1, 4, 2, 2, 3]);
+    const so = pick(src, [8, 4, 3, 2, 1, 1]);
+    leads.push({ id: 'a' + i, created_at: d.toISOString(), kind, car_name: car, customer_type: pick(['개인', '개인사업자', '법인'], [6, 3, 1]), sms_status: pick(['sent', 'skipped_dup'], [12, 1]),
+      status, assignee: status === 'new' ? '' : pick(staff, [4, 3, 3, 1]), contracted_at: ['contracted', 'delivered'].includes(status) ? new Date(+d + (1 + rnd() * 5) * 24 * HOUR).toISOString() : null,
+      source: so, keyword: so === 'naver_ad' ? pick(kws, [5, 4, 3, 2, 2, 2]) : '', detail: kind === 'self' ? { term: pick(['60개월', '48개월', '36개월'], [6, 3, 1]), deposit: pick(['선수금 0%', '선수금 10%', '보증금 30%'], [5, 3, 2]), mileage: pick(['연 2만km', '연 3만km', '연 1만km'], [6, 2, 2]), monthly: price[car] } : null });
+  }
+  const visits = []; const pages = ['/', '/cars.html', '/used.html', '/self-quote.html', '/apply.html', '/instant.html', '/used-car.html', '/verify.html'];
+  for (let i = 0; i < 75; i++) { const day = kDay(new Date(now - i * 24 * HOUR).toISOString()); src.forEach((so, si) => { const base = [70, 30, 25, 12, 8, 5][si]; pages.forEach((pth, pi) => { const v = Math.round(base * [1, .6, .35, .25, .15, .2, .3, .08][pi] * (0.6 + rnd() * 0.8)); if (v) visits.push({ day, path: pth, source: so, keyword: so === 'naver_ad' ? kws[Math.floor(rnd() * kws.length)] : '', views: Math.round(v * 1.6), visitors: v }); }); }); }
+  visits.push({ day: kDay(new Date().toISOString()), path: '/', source: 'naver_ad', keyword: '장기렌트 리스 차이', views: 70, visitors: 52 });
+  const m0 = kDay(new Date().toISOString()).slice(0, 7), d1 = new Date(); d1.setUTCMonth(d1.getUTCMonth() - 1);
+  return (_demoAna = { leads, visits, costs: [{ month: m0, ad_cost: 1200000 }, { month: kDay(d1.toISOString()).slice(0, 7), ad_cost: 950000 }] });
+}
+
+/* ======================================================================
+   분석 (개발자 전용)
+   - 신청: leads (봇으로 막힌 신청 제외)  - 계약: 계약일(contracted_at) 기준
+   - 방문: visit_daily (하루 합계)       - 광고비: monthly_costs (직접 입력)
+   ====================================================================== */
+state.ar = 'month';
+const KST = 9 * HOUR;
+const kDay = (iso) => new Date(Date.parse(iso) + KST).toISOString().slice(0, 10);
+const kDate = (iso) => new Date(Date.parse(iso) + KST);
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const BRANDS = ['KIA', 'HYUNDAI', 'GENESIS', 'BMW', 'BENZ', 'MERCEDES', 'AUDI', 'TESLA', 'VOLVO', 'LEXUS', 'TOYOTA', 'PORSCHE', 'KG', 'RENAULT', 'CHEVROLET', 'MINI', '기아', '현대', '제네시스', '벤츠', '아우디', '테슬라', '볼보', '렉서스', '토요타', '포르쉐', '쉐보레', '르노', 'KGM'];
+const BRAND_KO = { KIA: '기아', HYUNDAI: '현대', GENESIS: '제네시스', MERCEDES: '벤츠', BENZ: '벤츠', AUDI: '아우디', TESLA: '테슬라', VOLVO: '볼보', LEXUS: '렉서스', TOYOTA: '토요타', PORSCHE: '포르쉐', CHEVROLET: '쉐보레', RENAULT: '르노', KG: 'KGM' };
+const brandName = (b) => BRAND_KO[String(b || '').toUpperCase()] || b || '';
+
+function anaRange(key) {
+  const now = new Date(Date.now() + KST); const y = now.getUTCFullYear(), m = now.getUTCMonth();
+  const at = (yy, mm, dd) => new Date(Date.UTC(yy, mm, dd) - KST);
+  const end = new Date(); let start, label;
+  if (key === 'lastmonth') { start = at(y, m - 1, 1); const e = at(y, m, 1); return { start, end: e, label: `${y}년 ${m}월`.replace(`${y}년 0월`, `${y - 1}년 12월`), months: 1 }; }
+  if (key === 'd30') { start = new Date(Date.now() - 30 * 24 * HOUR); label = '최근 30일'; }
+  else if (key === 'd90') { start = new Date(Date.now() - 90 * 24 * HOUR); label = '최근 90일'; }
+  else if (key === 'year') { start = at(y, 0, 1); label = `${y}년`; }
+  else { start = at(y, m, 1); label = `${y}년 ${m + 1}월`; }
+  return { start, end, label };
+}
+
+async function loadAnalytics() {
+  const body = $('#anaBody');
+  const r = anaRange(state.ar), len = r.end - r.start, prev = { start: new Date(r.start - len), end: r.start };
+  const since13 = new Date(Date.now() - 400 * 24 * HOUR);
+  const from = new Date(Math.min(since13, prev.start));
+  const [leads, cars, used, sellers, costs, settings] = await Promise.all([
+    api.leadsAll(from.toISOString()), api.cars(), api.usedList(), api.usedSellers(), api.costs(), api.settings()
+  ]);
+  let visits = [], visitErr = null;
+  try { visits = await api.visits(kDay(from.toISOString())); } catch (e) { visitErr = e.message; }
+  state.ana = { r, prev, leads, cars, used, sellers, costs, settings, visits, visitErr };
+  renderAnalytics();
+}
+
+function renderAnalytics() {
+  const A = state.ana, { r, prev } = A, body = $('#anaBody');
+  $('#anaPeriod').textContent = `${r.label} · ${kDay(r.start.toISOString())} ~ ${kDay(new Date(r.end - 1).toISOString())} (이전 기간과 비교)`;
+  const carById = Object.fromEntries(A.cars.map((c) => [c.id, c]));
+  const usedById = Object.fromEntries(A.used.map((u) => [u.id, u]));
+  const sellerByEncar = Object.fromEntries(A.sellers.map((s) => [s.encar_id, s]));
+  const real = A.leads.filter((l) => l.sms_status !== 'blocked_ip');
+  const inR = (iso, R = r) => iso && Date.parse(iso) >= +R.start && Date.parse(iso) < +R.end;
+  const L = real.filter((l) => inR(l.created_at)), LP = real.filter((l) => inR(l.created_at, prev));
+  const won2 = (n) => won(Math.round(n));
+  const isK = (l) => ['contracted', 'delivered'].includes(l.status);
+  const contractsIn = (R) => real.filter((l) => isK(l) && inR(l.contracted_at, R));
+  const C = contractsIn(r), CP = contractsIn(prev);
+  const dayIn = (d, R) => d >= kDay(R.start.toISOString()) && d <= kDay(new Date(R.end - 1).toISOString());
+  const V = A.visits.filter((v) => dayIn(v.day, r)), VP = A.visits.filter((v) => dayIn(v.day, prev));
+  const sum = (arr, k) => arr.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+  const visitors = sum(V, 'visitors'), visitorsP = sum(VP, 'visitors');
+  // 차·제조사·월 납입금
+  const brandOf = (l) => {
+    const c = carById[l.car_id]; if (c) return brandName(c.brand);
+    const u = usedById[l.used_car_id]; if (u) return brandName(u.manufacturer) || '중고(기타)';
+    const w = String(l.car_name || '').split(/\s+/)[0]; return BRANDS.includes(w) || BRANDS.includes(w.toUpperCase()) ? brandName(w) : '미정';
+  };
+  const modelOf = (l) => { const c = carById[l.car_id]; if (c) return `${brandName(c.brand)} ${c.name}`; const u = usedById[l.used_car_id]; if (u) return `[중고] ${u.title}`; return l.car_name || '상담 후 결정'; };
+  const monthlyOf = (l) => { if (l.detail?.monthly) return Number(l.detail.monthly); const c = carById[l.car_id]; if (c?.monthly_price) return c.monthly_price; const u = usedById[l.used_car_id]; if (u?.monthly_fee) return u.monthly_fee * 10000; return null; };
+  const band = (w) => (w == null ? '금액 모름' : w < 300000 ? '30만 원 미만' : w < 400000 ? '30만~40만' : w < 500000 ? '40만~50만' : w < 700000 ? '50만~70만' : w < 1000000 ? '70만~100만' : '100만 이상');
+  const BAND_ORDER = ['30만 원 미만', '30만~40만', '40만~50만', '50만~70만', '70만~100만', '100만 이상', '금액 모름'];
+  // 묶어서 세기: 신청 / 계약(신청 기준) / 계약률
+  const group = (list, keyFn) => {
+    const m = new Map();
+    list.forEach((l) => { const k = keyFn(l) || '미정'; const g = m.get(k) || { k, n: 0, k2: 0, cancel: 0, wait: 0 }; g.n++; if (isK(l)) g.k2++; if (l.status === 'canceled') g.cancel++; if ((l.status || 'new') === 'new' && Date.now() - Date.parse(l.created_at) > 24 * HOUR) g.wait++; m.set(k, g); });
+    return [...m.values()].map((g) => ({ ...g, rate: pct(g.k2, g.n) })).sort((a, b) => b.n - a.n);
+  };
+  const delta = (a, b) => (b ? `<span class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(((a - b) / b) * 100))}%</span>` : '<span class="muted">이전 기록 없음</span>');
+  const tile = (k, v, sub) => `<div class="kpi"><small>${k}</small><b>${v}</b><span class="kpi-sub">${sub || ''}</span></div>`;
+  // 문자 비용(예상)
+  const rc = (A.settings?.sms_recipients || []).length || 1, unit = A.settings?.sms_format === 'long' ? 50 : 20;
+  const smsSent = L.filter((l) => l.sms_status === 'sent').length;
+  // 광고비 (이번 달·지난 달처럼 한 달 기간일 때)
+  const monthKey = kDay(r.start.toISOString()).slice(0, 7);
+  const oneMonth = ['month', 'lastmonth'].includes(state.ar);
+  const costRow = (A.costs || []).find((c) => c.month === monthKey); const ad = oneMonth && costRow ? costRow.ad_cost : 0;
+  const waitAll = real.filter((l) => (l.status || 'new') === 'new' && Date.now() - Date.parse(l.created_at) > 24 * HOUR);
+
+  const tiles = [
+    tile('방문자', A.visitErr ? '-' : `${won(visitors)}명`, A.visitErr ? '017 SQL 실행 후 쌓여요' : delta(visitors, visitorsP)),
+    tile('상담 신청', `${won(L.length)}건`, `${delta(L.length, LP.length)}${visitors ? ` · 방문 대비 ${pct(L.length, visitors)}%` : ''}`),
+    tile('계약 (계약일 기준)', `${won(C.length)}건`, delta(C.length, CP.length)),
+    tile('계약률 (신청 → 계약)', `${pct(L.filter(isK).length, L.length)}%`, `이 기간 신청 ${L.length}건 중 ${L.filter(isK).length}건`),
+    tile('출고 / 취소', `${L.filter((l) => l.status === 'delivered').length} / ${L.filter((l) => l.status === 'canceled').length}건`, '이 기간 신청 기준'),
+    tile('연락 안 한 신규', `<span class="${waitAll.length ? 'bad-num' : ''}">${waitAll.length}건</span>`, '24시간 넘게 "신규" 그대로 (전체 기간)'),
+    tile('문자 (예상 비용)', `${won(smsSent * rc)}통`, `약 ${won(smsSent * rc * unit)}원 · 받는 번호 ${rc}명 기준`),
+    oneMonth ? tile('광고비 → 신청·계약당', ad ? `${won(ad)}원` : '입력 전', ad ? `신청당 ${L.length ? won2(ad / L.length) : '-'}원 · 계약당 ${C.length ? won2(ad / C.length) : '-'}원` : '아래 월별 표에서 입력') : ''
+  ].join('');
+
+  // 일별 신청·계약 막대
+  const days = []; { const last = kDay(new Date(r.end - 1).toISOString()); for (let d = new Date(kDay(r.start.toISOString()) + 'T00:00:00Z'); ; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); days.push(k); if (k >= last || days.length > 400) break; } }
+  const byDay = (list, k) => { const m = {}; list.forEach((l) => { const d = kDay(l[k]); m[d] = (m[d] || 0) + 1; }); return m; };
+  const dL = byDay(L, 'created_at'), dC = byDay(C, 'contracted_at');
+  const dV = {}; V.forEach((v) => { dV[v.day] = (dV[v.day] || 0) + v.visitors; });
+  const dayChart = days.length <= 120 ? barsByDay(days, dL, dC, dV) : monthBars(L, C);
+
+  // 요일 × 시간
+  const heat = Array.from({ length: 7 }, () => Array(24).fill(0)); L.forEach((l) => { const d = kDate(l.created_at); heat[d.getUTCDay()][d.getUTCHours()]++; });
+  const heatMax = Math.max(1, ...heat.flat());
+
+  const gBrand = group(L, brandOf), gModel = group(L, modelOf).slice(0, 10), gBand = group(L, (l) => band(monthlyOf(l))).sort((a, b) => BAND_ORDER.indexOf(a.k) - BAND_ORDER.indexOf(b.k));
+  const gKind = group(L, (l) => (KIND[l.kind || 'quote'] || KIND.quote)[0]), gType = group(L, (l) => l.customer_type || '개인');
+  const gStaff = group(L, (l) => l.assignee || '(담당자 없음)');
+  const gSrc = group(L, (l) => SRC_NAME[l.source] || (l.source ? l.source : '기록 전'));
+  const vSrc = {}; V.forEach((v) => { const k = SRC_NAME[v.source] || v.source; vSrc[k] = (vSrc[k] || 0) + v.visitors; });
+  Object.keys(vSrc).forEach((k) => { if (!gSrc.find((g) => g.k === k)) gSrc.push({ k, n: 0, k2: 0, rate: 0, cancel: 0, wait: 0 }); });
+  const kwV = {}; V.filter((v) => v.keyword).forEach((v) => { kwV[v.keyword] = (kwV[v.keyword] || 0) + v.visitors; });
+  const gKw = group(L.filter((l) => l.keyword), (l) => l.keyword); Object.keys(kwV).forEach((k) => { if (!gKw.find((g) => g.k === k)) gKw.push({ k, n: 0, k2: 0, rate: 0 }); });
+  gKw.forEach((g) => { g.v = kwV[g.k] || 0; }); gKw.sort((a, b) => b.n - a.n || b.v - a.v);
+  const pages = {}; V.forEach((v) => { pages[v.path] = (pages[v.path] || 0) + v.views; });
+  const PAGE_NAME = { '/': '메인', '/index.html': '메인', '/cars.html': '신차 장기렌트', '/instant.html': '즉시출고', '/used.html': '중고렌트 목록', '/used-car.html': '중고렌트 상세', '/self-quote.html': '셀프 견적', '/verify.html': '견적 검증', '/apply.html': '견적 요청', '/privacy.html': '개인정보처리방침' };
+  const gPage = Object.entries(pages).map(([k, n]) => ({ k: PAGE_NAME[k] || k, n })).sort((a, b) => b.n - a.n);
+  const self = L.filter((l) => l.kind === 'self' && l.detail);
+  const gSeller = group(L.filter((l) => l.used_car_id), (l) => { const u = usedById[l.used_car_id]; const s = u && sellerByEncar[u.encar_id]; return s ? (s.seller_name || s.seller_id) : '판매자 미확인'; });
+
+  // 월별 요약 (최근 12개월)
+  const months = []; { const n = new Date(Date.now() + KST); for (let i = 11; i >= 0; i--) { const d = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - i, 1)); months.push(d.toISOString().slice(0, 7)); } }
+  const mRows = months.map((mk) => {
+    const lm = real.filter((l) => kDay(l.created_at).startsWith(mk)), cm = real.filter((l) => isK(l) && l.contracted_at && kDay(l.contracted_at).startsWith(mk));
+    const vm = A.visits.filter((v) => v.day.startsWith(mk)).reduce((a, v) => a + v.visitors, 0);
+    const cost = (A.costs || []).find((c) => c.month === mk)?.ad_cost || 0;
+    return { mk, n: lm.length, c: cm.length, v: vm, cost, rate: pct(lm.filter(isK).length, lm.length) };
+  }).reverse();
+  // 기록이 시작된 달까지만 (빈 달이 길게 늘어지지 않게)
+  while (mRows.length > 1 && !mRows.at(-1).n && !mRows.at(-1).v && !mRows.at(-1).cost) mRows.pop();
+
+  const tips = suggestions({ L, LP, C, heat, gModel: group(L, modelOf), gSrc, gKw, gStaff, self, waitAll, visitors, settings: A.settings });
+
+  body.innerHTML = `
+    <div class="kpis ana-kpis">${tiles}</div>
+    <div class="panel pad ana-tips"><h2>다음 달 영업 제안</h2>${tips.length ? `<ul>${tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="muted">신청이 더 쌓이면(20건 이상) 차종·시간대·유입 경로를 보고 제안을 만들어 드려요.</p>'}</div>
+    <div class="ana-grid">
+      <div class="panel pad span2"><h2>날짜별 신청 · 계약 <small class="muted">막대 위에 올리면 숫자</small></h2>${dayChart}</div>
+      <div class="panel pad span2"><h2>요일 · 시간대별 신청 <small class="muted">진할수록 많음 → 이 시간에 바로 응대할 사람 배치</small></h2>${heatmap(heat, heatMax)}</div>
+      ${rankPanel('제조사별', gBrand, ['신청', '계약', '계약률'])}
+      ${rankPanel('차종 TOP 10', gModel, ['신청', '계약', '계약률'])}
+      ${rankPanel('월 납입금 구간별', gBand, ['신청', '계약', '계약률'], true)}
+      ${rankPanel('신청 종류별', gKind, ['신청', '계약', '계약률'])}
+      ${rankPanel('고객 구분별', gType, ['신청', '계약', '계약률'])}
+      ${staffPanel(gStaff)}
+      ${srcPanel(gSrc, vSrc, A.visitErr)}
+      ${kwPanel(gKw.slice(0, 15), A.visitErr)}
+      ${simplePanel('페이지별 조회수', gPage, '조회', A.visitErr ? '017 SQL 실행 후 쌓여요' : '아직 기록이 없어요')}
+      ${selfPanel(self)}
+      ${rankPanel('중고렌트 판매자별 문의', gSeller, ['문의', '계약', '계약률'])}
+      <div class="panel pad span2"><h2>월별 요약 <small class="muted">광고비를 넣으면 신청·계약 1건당 비용이 나와요</small></h2>${monthTable(mRows, A.costs)}</div>
+    </div>`;
+  if (A.costs === null) $$('[data-cost]', body).forEach((i) => { i.disabled = true; i.placeholder = '017 SQL 필요'; });
+}
+
+function barsByDay(days, dL, dC, dV) {
+  const max = Math.max(1, ...days.map((d) => dL[d] || 0));
+  const W = Math.max(8, Math.min(26, Math.floor(860 / days.length)));
+  return `<div class="dbars" style="--bw:${W}px">${days.map((d) => {
+    const n = dL[d] || 0, c = dC[d] || 0, dt = new Date(d + 'T00:00:00Z'), dow = dt.getUTCDay();
+    return `<div class="dcol${dow === 0 || dow === 6 ? ' we' : ''}" data-tip="${d.slice(5).replace('-', '/')} (${DOW[dow]}) · 신청 ${n}건 · 계약 ${c}건${dV[d] != null ? ` · 방문 ${dV[d]}명` : ''}">
+      <div class="dstack"><span class="db" style="height:${(n / max) * 100}%"></span>${c ? `<span class="dk" style="bottom:calc(${(Math.min(c, max) / max) * 100}% - 5px)"></span>` : ''}</div>
+      <i>${dt.getUTCDate() === 1 || days.length <= 31 ? dt.getUTCDate() : ''}</i></div>`;
+  }).join('')}</div><div class="legend"><span><i class="sw-b"></i>신청</span><span><i class="sw-k"></i>계약 (그날 계약된 건수)</span><span class="muted">주말은 연한 배경</span></div>`;
+}
+function monthBars(L, C) {
+  const m = {}; L.forEach((l) => { const k = kDay(l.created_at).slice(0, 7); m[k] = m[k] || { n: 0, c: 0 }; m[k].n++; }); C.forEach((l) => { const k = kDay(l.contracted_at).slice(0, 7); m[k] = m[k] || { n: 0, c: 0 }; m[k].c++; });
+  const keys = Object.keys(m).sort(); const days = keys.map((k) => k + '-01');
+  return barsByDay(days, Object.fromEntries(keys.map((k) => [k + '-01', m[k].n])), Object.fromEntries(keys.map((k) => [k + '-01', m[k].c])), {});
+}
+function heatmap(h, max) {
+  const cell = (n, d, hr) => `<td data-tip="${DOW[d]}요일 ${hr}시~${hr + 1}시 · ${n}건" style="background:${n ? `color-mix(in srgb, #257de0 ${Math.round(12 + (n / max) * 88)}%, #fff)` : '#F4F6F9'};color:${n / max > 0.55 ? '#fff' : '#3A4656'}">${n || ''}</td>`;
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  return `<div class="tbl-wrap"><table class="heat"><thead><tr><th></th>${Array.from({ length: 24 }, (_, i) => `<th>${i}</th>`).join('')}<th>합계</th></tr></thead><tbody>${order.map((d) => `<tr><th>${DOW[d]}</th>${h[d].map((n, hr) => cell(n, d, hr)).join('')}<td class="tot">${h[d].reduce((a, b) => a + b, 0)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function bar(v, max) { return `<span class="rbar"><span style="width:${max ? Math.max(2, (v / max) * 100) : 0}%"></span></span>`; }
+function rankPanel(title, rows, cols, keepOrder) {
+  if (!rows.length) return `<div class="panel pad"><h2>${title}</h2><p class="muted">이 기간에 신청이 없어요.</p></div>`;
+  const max = Math.max(...rows.map((r) => r.n));
+  return `<div class="panel pad"><h2>${title}</h2><table class="rank"><thead><tr><th></th><th></th><th>${cols[0]}</th><th>${cols[1]}</th><th>${cols[2]}</th></tr></thead><tbody>${rows.map((r) => `<tr data-tip="${esc(r.k)} · ${cols[0]} ${r.n}건 · 계약 ${r.k2}건 (${r.rate}%)"><td class="rk">${esc(r.k)}</td><td>${bar(r.n, max)}</td><td class="n">${r.n}</td><td class="n">${r.k2}</td><td class="n ${r.n >= 3 && r.rate >= 20 ? 'good-num' : ''}">${r.rate}%</td></tr>`).join('')}</tbody></table></div>`;
+}
+function simplePanel(title, rows, unit, empty) {
+  if (!rows.length) return `<div class="panel pad"><h2>${title}</h2><p class="muted">${empty}</p></div>`;
+  const max = Math.max(...rows.map((r) => r.n));
+  return `<div class="panel pad"><h2>${title}</h2><table class="rank"><tbody>${rows.slice(0, 10).map((r) => `<tr data-tip="${esc(r.k)} · ${unit} ${won(r.n)}"><td class="rk">${esc(r.k)}</td><td>${bar(r.n, max)}</td><td class="n">${won(r.n)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function staffPanel(rows) {
+  if (!rows.length) return '<div class="panel pad"><h2>담당자별</h2><p class="muted">이 기간에 신청이 없어요.</p></div>';
+  const max = Math.max(...rows.map((r) => r.n));
+  return `<div class="panel pad"><h2>담당자별 <small class="muted">상담 목록에서 담당자를 지정하면 쌓여요</small></h2><table class="rank"><thead><tr><th></th><th></th><th>배정</th><th>계약</th><th>계약률</th><th>취소</th><th>미연락</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="rk">${esc(r.k)}</td><td>${bar(r.n, max)}</td><td class="n">${r.n}</td><td class="n">${r.k2}</td><td class="n">${r.rate}%</td><td class="n">${r.cancel}</td><td class="n ${r.wait ? 'bad-num' : ''}">${r.wait}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function srcPanel(rows, vSrc, err) {
+  const list = rows.map((r) => ({ ...r, v: vSrc[r.k] || 0 })).sort((a, b) => b.n - a.n || b.v - a.v);
+  if (!list.length) return `<div class="panel pad"><h2>유입 경로별</h2><p class="muted">${err ? '017 SQL 실행 후 쌓여요' : '아직 기록이 없어요'}</p></div>`;
+  const max = Math.max(...list.map((r) => r.n), 1);
+  return `<div class="panel pad"><h2>유입 경로별 <small class="muted">어디서 와서 신청했나</small></h2><table class="rank"><thead><tr><th></th><th></th><th>방문</th><th>신청</th><th>전환율</th><th>계약</th></tr></thead><tbody>${list.map((r) => `<tr><td class="rk">${esc(r.k)}</td><td>${bar(r.n, max)}</td><td class="n">${won(r.v)}</td><td class="n">${r.n}</td><td class="n">${r.v ? pct(r.n, r.v) + '%' : '-'}</td><td class="n">${r.k2}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function kwPanel(rows, err) {
+  if (!rows.length) return `<div class="panel pad"><h2>광고 키워드 · 검색어 TOP 15</h2><p class="muted">${err ? '017 SQL 실행 후 쌓여요' : '네이버 광고에서 "자동 추적 URL"을 켜면 키워드가 기록돼요'}</p></div>`;
+  const max = Math.max(...rows.map((r) => r.n), 1);
+  return `<div class="panel pad"><h2>광고 키워드 · 검색어 TOP 15</h2><table class="rank"><thead><tr><th></th><th></th><th>방문</th><th>신청</th><th>계약</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="rk">${esc(r.k)}</td><td>${bar(r.n, max)}</td><td class="n">${won(r.v)}</td><td class="n">${r.n}</td><td class="n">${r.k2}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function selfPanel(self) {
+  if (!self.length) return '<div class="panel pad"><h2>셀프 견적에서 고른 조건</h2><p class="muted">이 기간에 셀프 견적 신청이 없어요.</p></div>';
+  const top = (k) => { const m = {}; self.forEach((l) => { const v = l.detail?.[k]; if (v) m[v] = (m[v] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 4); };
+  const block = (t, k) => { const rows = top(k); const max = Math.max(1, ...rows.map((r) => r[1])); return `<p class="sub">${t}</p><table class="rank"><tbody>${rows.map(([v, n]) => `<tr><td class="rk">${esc(v)}</td><td>${bar(n, max)}</td><td class="n">${n}</td></tr>`).join('')}</tbody></table>`; };
+  return `<div class="panel pad"><h2>셀프 견적에서 고른 조건 <small class="muted">${self.length}건</small></h2>${block('계약 기간', 'term')}${block('선수금·보증금', 'deposit')}${block('연 주행거리', 'mileage')}</div>`;
+}
+function monthTable(rows, costs) {
+  return `<div class="tbl-wrap"><table class="mtab"><thead><tr><th>월</th><th>방문자</th><th>신청</th><th>전환율</th><th>계약</th><th>계약률</th><th>광고비 (원)</th><th>신청당</th><th>계약당</th></tr></thead><tbody>${rows.map((m) => `<tr><td><b>${m.mk.replace('-', '.')}</b></td><td class="n">${won(m.v)}</td><td class="n">${m.n}</td><td class="n">${m.v ? pct(m.n, m.v) + '%' : '-'}</td><td class="n">${m.c}</td><td class="n">${m.rate}%</td>
+    <td><input class="cost" data-cost="${m.mk}" inputmode="numeric" value="${m.cost ? won(m.cost) : ''}" placeholder="0" aria-label="${m.mk} 광고비"></td><td class="n">${m.cost && m.n ? won(Math.round(m.cost / m.n)) : '-'}</td><td class="n">${m.cost && m.c ? won(Math.round(m.cost / m.c)) : '-'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function suggestions({ L, LP, C, heat, gModel, gSrc, gKw, gStaff, self, waitAll, visitors, settings }) {
+  const t = [];
+  if (waitAll.length) t.push(`<b class="bad-num">아직 연락 안 한 신규 상담 ${waitAll.length}건</b>이 하루 넘게 남아 있어요. 오래될수록 계약률이 떨어지니 먼저 연락하고 상태를 "상담중"으로 바꿔 주세요.`);
+  if (settings?.sms_balance != null && settings.sms_balance < (settings.sms_low_balance ?? 3000)) t.push(`문자 잔액이 ${won(settings.sms_balance)}원이에요. 광고 기간에 문자가 끊기지 않게 충전·자동 충전을 확인하세요.`);
+  if (L.length < 20) return t;
+  if (LP.length >= 10) { const d = Math.round(((L.length - LP.length) / LP.length) * 100); t.push(`신청이 이전 기간보다 <b>${d >= 0 ? d + '% 늘었어요' : -d + '% 줄었어요'}</b> (${LP.length} → ${L.length}건).${d < -15 ? ' 광고 예산·키워드·메인 배너 차량을 점검해 보세요.' : ''}`); }
+  // 시간대
+  let best = [0, 0, 0]; const dayTot = heat.map((r) => r.reduce((a, b) => a + b, 0));
+  heat.forEach((r, d) => r.forEach((n, h) => { const two = n + (r[h + 1] || 0); if (two > best[0]) best = [two, d, h]; }));
+  if (best[0] >= 3) t.push(`신청이 가장 몰리는 때는 <b>${DOW[best[1]]}요일 ${best[2]}~${best[2] + 2}시</b>예요. 이 시간엔 바로 전화할 수 있게 담당자를 비워 두세요.`);
+  const bd = dayTot.indexOf(Math.max(...dayTot)); if (dayTot[bd]) t.push(`요일로는 <b>${DOW[bd]}요일</b> 신청이 가장 많아요 (${dayTot[bd]}건). 광고 예산을 이 요일에 더 쓰는 것도 방법이에요.`);
+  // 차종
+  const good = gModel.filter((g) => g.n >= 3).sort((a, b) => b.rate - a.rate)[0];
+  if (good && good.rate > 0) t.push(`계약률이 가장 높은 차는 <b>${esc(good.k)}</b> (${good.n}건 중 ${good.k2}건, ${good.rate}%). 메인 배너 1순위나 광고 문구에 올려 보세요.`);
+  const weak = gModel.filter((g) => g.n >= 4 && g.k2 === 0).slice(0, 2);
+  if (weak.length) t.push(`<b>${weak.map((g) => esc(g.k)).join(', ')}</b>은 신청은 많은데 계약이 아직 없어요. 다른 곳 조건과 비교해 월 납입금·조건을 다시 확인해 보세요.`);
+  // 유입
+  const src = gSrc.filter((g) => g.n >= 3).sort((a, b) => b.rate - a.rate);
+  if (src.length >= 2) t.push(`유입 경로 중 계약률은 <b>${esc(src[0].k)}</b>가 가장 높고(${src[0].rate}%), <b>${esc(src.at(-1).k)}</b>가 가장 낮아요(${src.at(-1).rate}%).`);
+  const deadKw = gKw.filter((g) => g.v >= 30 && g.n === 0).slice(0, 3);
+  if (deadKw.length) t.push(`방문은 있는데 신청이 0건인 키워드: <b>${deadKw.map((g) => esc(g.k)).join(', ')}</b>. 광고비만 나가는 키워드라 중단이나 입찰가 낮추기를 검토하세요.`);
+  if (visitors >= 100) { const cv = pct(L.length, visitors); t.push(`방문 대비 신청 비율은 <b>${cv}%</b>예요.${cv < 1 ? ' 1%보다 낮으면 첫 화면 가격·혜택 문구를 더 눈에 띄게 바꿔 보세요.' : ''}`); }
+  // 셀프 견적 조건
+  if (self.length >= 5) { const m = {}; self.forEach((l) => { const k = [l.detail?.term, l.detail?.deposit].filter(Boolean).join(' · '); if (k) m[k] = (m[k] || 0) + 1; }); const top = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; if (top) t.push(`셀프 견적에서 가장 많이 고른 조건은 <b>${esc(top[0])}</b> (${top[1]}건). 이 조건 기준 특판가를 미리 준비해 두면 상담이 빨라져요.`); }
+  // 담당자
+  const st = gStaff.filter((g) => g.k !== '(담당자 없음)' && g.n >= 5).sort((a, b) => b.rate - a.rate);
+  if (st.length >= 2 && st[0].rate - st.at(-1).rate >= 10) t.push(`담당자별 계약률 차이가 커요: ${st.map((g) => `${esc(g.k)} ${g.rate}%`).join(', ')}. 잘 되는 상담 방식을 공유해 보세요.`);
+  const none = gStaff.find((g) => g.k === '(담당자 없음)'); if (none && none.n >= 5) t.push(`담당자가 비어 있는 상담이 ${none.n}건이에요. 담당자를 지정해야 사원별 분석이 정확해져요.`);
+  return t;
+}
+
+$('#anaRange').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ar]'); if (!b) return;
+  state.ar = b.dataset.ar; $$('#anaRange [data-ar]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  loadAnalytics().catch((err) => toast('불러오기 실패: ' + err.message));
+});
+$('#anaBody').addEventListener('change', async (e) => {
+  const i = e.target.closest('[data-cost]'); if (!i) return;
+  const v = Math.max(0, Math.round(Number(i.value.replace(/[^0-9]/g, '')) || 0));
+  try { await api.saveCost(i.dataset.cost, v); toast(`${i.dataset.cost} 광고비 ${won(v)}원 저장`); const c = (state.ana.costs ||= []).find((x) => x.month === i.dataset.cost); if (c) c.ad_cost = v; else state.ana.costs.push({ month: i.dataset.cost, ad_cost: v }); renderAnalytics(); }
+  catch (err) { toast('저장 실패: ' + err.message + (/monthly_costs|schema cache/i.test(err.message) ? ' — Supabase에서 017 SQL을 먼저 실행해 주세요' : '')); }
+});
+// 마우스를 올리면 숫자 보여주기 (분석 화면)
+(() => {
+  const tip = document.createElement('div'); tip.className = 'ana-tip'; tip.hidden = true; document.body.appendChild(tip);
+  document.addEventListener('mouseover', (e) => { const t = e.target.closest('#anaBody [data-tip]'); if (!t) { tip.hidden = true; return; } tip.textContent = t.dataset.tip; tip.hidden = false; });
+  document.addEventListener('mousemove', (e) => { if (tip.hidden) return; tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
+})();

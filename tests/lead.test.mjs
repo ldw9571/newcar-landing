@@ -167,3 +167,14 @@ test('악용 알림: 하루 상한 도달 알림(종류 alert), 꺼져 있으면
 test('한국 날짜 문자열', () => {
   assert.equal(kstDate(Date.parse('2026-12-14T15:30:00Z')), '2026-12-15');
 });
+
+test('유입 경로(분석용)가 같이 저장되고, 017 전 DB면 그 칸만 빼고 저장', async () => {
+  const db = memDb(); await handleLead(ok({ source: 'naver_ad', keyword: '쏘렌토 장기렌트', landing: '/cars.html?x=<b>' }), 'x', deps(db));
+  assert.equal(db.rows[0].source, 'naver_ad'); assert.equal(db.rows[0].keyword, '쏘렌토 장기렌트'); assert.equal(db.rows[0].landing, '/cars.html');
+  const db2 = memDb(); await handleLead(ok({ source: 'evil' }), 'x', deps(db2)); assert.equal(db2.rows[0].source, '');
+  const db3 = memDb(); const ins = db3.insertLead;
+  db3.insertLead = async (r) => { if ('source' in r) throw new Error('column "source" does not exist'); return ins(r); };
+  await handleLead(ok({ source: 'naver' }), 'x', deps(db3));
+  assert.equal(db3.rows.length, 1); assert.equal('source' in db3.rows[0], false); assert.equal(db3.rows[0].sms_status, 'queued');
+});
+

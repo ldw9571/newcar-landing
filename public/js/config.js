@@ -30,8 +30,8 @@ window.SITE_CONFIG = {
 // 개발용 값이 비어 있으면 예시 데이터로만 보여주는 "미리보기 모드"가 됨 (역시 운영 DB 안 씀)
 (function () {
   var DEV = {
-    supabaseUrl: '',      // 개발용 Supabase Project URL
-    supabaseAnonKey: ''   // 개발용 publishable key
+    supabaseUrl: 'https://jurxuckjdjbkgmjzgmil.supabase.co',      // 개발용 Supabase Project URL (newcar-dev)
+    supabaseAnonKey: 'sb_publishable_rSwwlze6JfiFWHq07SawFQ_-Q8Iiaiy'   // 개발용 publishable key
   };
   var h = location.hostname;
   if (!/^dev--/.test(h)) return;

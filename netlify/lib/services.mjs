@@ -68,6 +68,17 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
     async patchUsed(encarId, patch) {
       await req(`used_cars?encar_id=eq.${q(encarId)}`, { method: 'PATCH', body: JSON.stringify(patch) });
     },
+    // SK 다이렉트 즉시출고 (홈서버 연동)
+    async listNc() {
+      const r = await req('cars?select=sk_prod_id,visible&sk_prod_id=not.is.null&limit=2000');
+      return r.json();
+    },
+    async upsertNc(rows) {
+      await req('cars?on_conflict=sk_prod_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
+    },
+    async hideNc(ids, now) {
+      await req(`cars?sk_prod_id=in.(${ids.map(q).join(',')})`, { method: 'PATCH', body: JSON.stringify({ visible: false, instant: false, stock: 0, updated_at: now }) });
+    },
     async storageUsage() {
       const r = await req('rpc/storage_usage', { method: 'POST', body: '{}' });
       return r.json();

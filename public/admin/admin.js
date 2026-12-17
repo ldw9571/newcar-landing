@@ -245,7 +245,7 @@ async function loadCars() {
       <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}<br><small class="muted">${esc([c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
       <td>${esc(c.category)}</td>
       <td class="price">월 ${won(c.monthly_price)}원</td>
-      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}</td>
+      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}${c.source === 'skdirect' ? `<br><small class="muted" title="홈서버가 6시간마다 SK 다이렉트 빠른배송 목록으로 맞춤. 고친 내용은 다음 갱신 때 덮어써져요">SK 연동 · 자동 갱신</small>` : ''}</td>
       <td><button class="sw" type="button" role="switch" aria-checked="${c.visible}" aria-label="${esc(c.name)} 홈페이지 노출" data-vis="${esc(c.id)}"></button></td>
       <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm" type="button" data-edit="${esc(c.id)}">수정</button> <button class="btn btn-sm btn-danger" type="button" data-del="${esc(c.id)}">삭제</button></div></td>
     </tr>`).join('');

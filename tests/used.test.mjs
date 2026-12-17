@@ -139,3 +139,23 @@ test('hide/show: 중복 차량 숨김과 숨김 풀기', async () => {
   await handleUsedSync({ action: 'show', encar_id: '41234567' }, 'tk-0123456789abcdef', deps);
   assert.equal(car.visible, true);
 });
+
+test('nc_sync: SK 빠른배송 목록 → 즉시출고 추가·갱신·숨김', async () => {
+  const { handleUsedSync, ncRow } = await import('../netlify/lib/used.mjs');
+  const T = 'tk-0123456789abcdef';
+  let cars = [{ sk_prod_id: 'MP0000000001', visible: true }, { sk_prod_id: 'MP0000000002', visible: true }, { sk_prod_id: 'MP0000000003', visible: false }];
+  const up = [], hid = [];
+  const deps = { token: T, now: () => 0, db: { listNc: async () => cars, upsertNc: async (r) => up.push(...r), hideNc: async (ids) => hid.push(...ids) } };
+  const it = (id, model, maker = '기아', fuel = '휘발유') => ({ prod_id: id, maker, model, grade: 'G', fuel, monthly: 200000, term: '48', stock: 5, image: 'https://carisyou.skdirect.co.kr/a.png' });
+  const out = await handleUsedSync({ action: 'nc_sync', items: [it('MP0000000001', '모닝'), it('MP0000000003', '그랜저', '현대'), it('MP0000000009', 'MODEL 3', '테슬라', '전기'), { prod_id: 'bad id' }] }, T, deps);
+  assert.equal(out.status, 200);
+  assert.deepEqual([out.body.added, out.body.shown, out.body.updated, out.body.hidden], [1, 1, 1, 1]);
+  assert.deepEqual(hid, ['MP0000000002']);
+  const tesla = up.find((r) => r.sk_prod_id === 'MP0000000009');
+  assert.equal(tesla.category, '전기'); assert.equal(tesla.body_type, 'sedan'); assert.equal(tesla.instant, true);
+  assert.equal(up.find((r) => r.name === '그랜저').category, '국산');
+  assert.equal(ncRow({ prod_id: 'MP1', model: 'x', monthly: 5 }), null);
+  assert.equal(ncRow({ ...it('MP0000000010', '모닝'), image: 'https://evil.com/a.png' }).image_url, null);
+  const empty = await handleUsedSync({ action: 'nc_sync', items: [] }, T, deps);
+  assert.equal(empty.body.skipped, true);
+});

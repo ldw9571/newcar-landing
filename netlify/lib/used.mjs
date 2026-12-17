@@ -33,6 +33,29 @@ export function carRow(c) {
   };
 }
 
+// SK렌터카 다이렉트 빠른배송 신차 → 우리 신차 표(cars)의 즉시출고 차량
+const DOMESTIC = /^(현대|기아|제네시스|르노|르노코리아|KGM|쌍용|쉐보레|한국GM)/;
+const SEDAN = /(그랜저|쏘나타|아반떼|K3|K5|K8|K9|G70|G80|G90|모델 ?3|모델3|MODEL ?3|5시리즈|3시리즈|E-클래스|C-클래스|필랑트|SM6)/i;
+export function ncRow(x) {
+  const prod = clean(x?.prod_id, 30);
+  if (!/^[A-Z0-9]{6,30}$/.test(prod)) return null;
+  const monthly = int(x.monthly);
+  const name = clean(x.model, 40);
+  if (!name || !monthly || monthly < 10000) return null;
+  const maker = clean(x.maker, 20), fuel = clean(x.fuel, 20);
+  const img = String(x.image || '');
+  const term = int(x.term) || 48;
+  return {
+    sk_prod_id: prod, source: 'skdirect',
+    brand: maker, name, trim: [clean(x.grade, 40), fuel].filter(Boolean).join(' · ').slice(0, 60),
+    category: /전기/.test(fuel) ? '전기' : DOMESTIC.test(maker) ? '국산' : '수입',
+    monthly_price: monthly, term_text: `${term}개월`, deposit_text: '보증금 상담', mileage_text: '주행거리 상담',
+    badge: '즉시출고', body_type: SEDAN.test(name) ? 'sedan' : 'suv',
+    image_url: /^https:\/\/[a-z0-9.-]+\.skdirect\.co\.kr\//i.test(img) ? img.slice(0, 300) : null,
+    sort: 500, instant: true, stock: Math.max(0, Math.min(999, int(x.stock) || 0)), visible: true
+  };
+}
+
 export function sellerRow(encarId, c) {
   const id = String(encarId ?? '');
   const seller_id = clean(c?.seller_id, 40), seller_name = clean(c?.seller_name, 40);
@@ -50,6 +73,7 @@ export function sellerRow(encarId, c) {
  *  show    {encar_id}                        숨김 풀기
  *  prune   {encar_id, keep:1}                판매완료 차 사진 정리 (앞 keep장만 남김)
  *  sellers {items:[{encar_id,seller_id,seller_name}]}  어느 판매자 계정 차인지 (관리자만 보임)
+ *  nc_sync {items:[...]}                     SK 다이렉트 빠른배송 신차 전체 목록 → 즉시출고 (없어진 차는 숨김)
  *  list    {}                                사이트에 있는 엔카 차량 목록
  *  usage   {}                                보관함·DB 사용량 (바이트)
  */
@@ -65,6 +89,22 @@ export async function handleUsedSync(body, token, deps) {
       .map((x) => sellerRow(x?.encar_id, x)).filter(Boolean);
     if (items.length) await deps.db.setSellers(items.map((x) => ({ ...x, updated_at: now })));
     return { status: 200, body: { ok: true, n: items.length } };
+  }
+
+  if (body.action === 'nc_sync') {
+    const rows = (Array.isArray(body.items) ? body.items : []).slice(0, 500).map(ncRow).filter(Boolean);
+    const seen = [...new Map(rows.map((r) => [r.sk_prod_id, r])).values()];
+    // 목록이 비어 오면(SK 쪽 오류일 수 있음) 아무것도 내리지 않음
+    if (!seen.length) return { status: 200, body: { ok: true, added: 0, updated: 0, hidden: 0, skipped: true } };
+    const before = await deps.db.listNc();
+    const had = new Set(before.filter((c) => c.visible).map((c) => c.sk_prod_id));
+    const known = new Set(before.map((c) => c.sk_prod_id));
+    await deps.db.upsertNc(seen.map((r) => ({ ...r, updated_at: now })));
+    const ids = new Set(seen.map((r) => r.sk_prod_id));
+    const gone = before.filter((c) => c.visible && !ids.has(c.sk_prod_id)).map((c) => c.sk_prod_id);
+    if (gone.length) await deps.db.hideNc(gone, now);
+    return { status: 200, body: { ok: true, added: seen.filter((r) => !known.has(r.sk_prod_id)).length,
+      shown: seen.filter((r) => known.has(r.sk_prod_id) && !had.has(r.sk_prod_id)).length, updated: seen.filter((r) => had.has(r.sk_prod_id)).length, hidden: gone.length } };
   }
 
   const encarId = String(body.encar_id ?? body.car?.encar_id ?? '');

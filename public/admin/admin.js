@@ -50,6 +50,7 @@ if (live) {
       return sb.storage.from('car-images').getPublicUrl(path).data.publicUrl;
     },
     async usedList() { return must(await sb.from('used_cars').select('*').order('sort').order('created_at', { ascending: false }).limit(2000)); },
+    async usedSellers() { const r = await sb.from('used_car_sellers').select('encar_id,seller_id,seller_name').limit(5000); return r.error ? [] : r.data; },
     async saveUsed(row) {
       row.updated_at = new Date().toISOString();
       if (row.id) return must(await sb.from('used_cars').update(row).eq('id', row.id).select().single());
@@ -106,6 +107,7 @@ if (live) {
     async deleteCar(id) { mem.cars = mem.cars.filter((c) => c.id !== id); },
     async upload(file) { return URL.createObjectURL(file); },
     async usedList() { return [...mem.used]; },
+    async usedSellers() { return []; },
     async saveUsed(row) { if (row.id) { Object.assign(mem.used.find((u) => u.id === row.id), row); return row; } row.id = crypto.randomUUID(); row.created_at = new Date().toISOString(); mem.used.unshift(row); return row; },
     async patchUsed(id, p) { Object.assign(mem.used.find((u) => u.id === id), p); },
     async deleteUsed(id) { mem.used = mem.used.filter((u) => u.id !== id); },
@@ -498,15 +500,26 @@ async function refreshTodayCount() {
 const usedForm = $('#usedForm');
 state.uf = 'sale';
 const ymText = (v) => (String(v || '').length >= 6 ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : v || '');
+state.useller = '';
+const sellerOf = (u) => (u.encar_id && state.usedSellers?.[u.encar_id]) || null;
+const sellerKey = (u) => { const s = sellerOf(u); return s ? s.seller_id || s.seller_name : (u.encar_id ? '?' : 'manual'); };
 async function loadUsed() {
-  state.used = await api.usedList();
+  const [used, sellers] = await Promise.all([api.usedList(), api.usedSellers()]);
+  state.used = used; state.usedSellers = Object.fromEntries(sellers.map((x) => [x.encar_id, x]));
+  // 판매자 고르기 (관리자만 보임)
+  const names = {}; state.used.forEach((u) => { const s = sellerOf(u); const k = sellerKey(u); names[k] = s ? (s.seller_name ? `${s.seller_name} (${s.seller_id})` : s.seller_id) : k === 'manual' ? '직접 등록' : '판매자 미확인'; });
+  const sel = $('#usedSeller');
+  if (!(state.useller in names)) state.useller = '';
+  sel.innerHTML = '<option value="">전체 판매자</option>' + Object.entries(names).sort((a, b) => a[1].localeCompare(b[1], 'ko')).map(([k, v]) => `<option value="${esc(k)}">${esc(v)} · ${state.used.filter((u) => sellerKey(u) === k).length}대</option>`).join('');
+  sel.value = state.useller;
   const g = { sale: (u) => u.visible && u.status === 'sale', sold: (u) => u.visible && u.status === 'sold', hidden: (u) => !u.visible };
-  $$('[data-ufc]').forEach((el) => { el.textContent = state.used.filter(g[el.dataset.ufc]).length; });
-  const list = state.used.filter(g[state.uf]);
+  const bySeller = (u) => !state.useller || sellerKey(u) === state.useller;
+  $$('[data-ufc]').forEach((el) => { el.textContent = state.used.filter((u) => g[el.dataset.ufc](u) && bySeller(u)).length; });
+  const list = state.used.filter((u) => g[state.uf](u) && bySeller(u));
   $('#usedRows').innerHTML = list.length ? list.map((u) => `
     <tr class="${u.visible ? '' : 'off'}">
       <td>${u.photos?.[0] ? `<img class="thumb" src="${esc(u.photos[0])}" alt="">` : '<span class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A94A3">사진 없음</span>'}</td>
-      <td><b>${esc(u.title)}</b><br><small class="muted">${esc([ymText(u.year_month), u.mileage != null ? won(u.mileage) + 'km' : '', u.fuel, u.photos?.length ? `사진 ${u.photos.length}장` : ''].filter(Boolean).join(' · '))}</small>${u.encar_url ? `<br><a class="muted" style="font-size:12px" href="${esc(u.encar_url)}" target="_blank" rel="noopener">엔카 ↗</a>` : ''}${u.encar_id ? ' <span class="pill p-gray">자동</span>' : ''}</td>
+      <td><b>${esc(u.title)}</b><br><small class="muted">${esc([ymText(u.year_month), u.mileage != null ? won(u.mileage) + 'km' : '', u.fuel, u.photos?.length ? `사진 ${u.photos.length}장` : ''].filter(Boolean).join(' · '))}</small>${u.encar_url ? `<br><a class="muted" style="font-size:12px" href="${esc(u.encar_url)}" target="_blank" rel="noopener">엔카 ↗</a>` : ''}${u.encar_id ? ' <span class="pill p-gray">자동</span>' : ''}${sellerOf(u) ? `<br><small class="seller-tag">판매자 ${esc(sellerOf(u).seller_name || sellerOf(u).seller_id)}${sellerOf(u).seller_name ? ` · ${esc(sellerOf(u).seller_id)}` : ''}</small>` : ''}</td>
       <td class="price">${u.monthly_fee ? `월 ${won(u.monthly_fee)}만원` : '-'}</td>
       <td>${u.residual_month ? u.residual_month + '개월' : '-'}</td>
       <td>${u.status === 'sold' ? `<span class="pill p-bad">판매완료</span>${u.sold_at ? `<br><small class="muted">${fmtTime(u.sold_at)}</small>` : ''}` : '<span class="pill p-ok">판매중</span>'}</td>
@@ -514,6 +527,7 @@ async function loadUsed() {
       <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm" type="button" data-uedit="${esc(u.id)}">수정</button><button class="btn btn-sm" type="button" data-ustat="${esc(u.id)}">${u.status === 'sold' ? '판매중으로' : '판매완료로'}</button><button class="btn btn-sm btn-danger" type="button" data-udel="${esc(u.id)}">삭제</button></div></td>
     </tr>`).join('') : `<tr><td colspan="7" class="muted" style="padding:40px;text-align:center">${{ sale: '판매중인 매물이 없어요. 엔카 수집기 연결 후 새 매물이 자동으로 올라와요.', sold: '판매완료된 매물이 없어요.', hidden: '숨긴 매물이 없어요.' }[state.uf]}</td></tr>`;
 }
+$('#usedSeller').addEventListener('change', (e) => { state.useller = e.target.value; loadUsed().catch((err) => toast(err.message)); });
 $('#usedFilters').addEventListener('click', (e) => {
   const b = e.target.closest('[data-uf]'); if (!b) return;
   state.uf = b.dataset.uf; $$('#usedFilters button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); loadUsed().catch((err) => toast(err.message));

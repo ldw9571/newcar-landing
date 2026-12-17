@@ -33,6 +33,13 @@ export function carRow(c) {
   };
 }
 
+export function sellerRow(encarId, c) {
+  const id = String(encarId ?? '');
+  const seller_id = clean(c?.seller_id, 40), seller_name = clean(c?.seller_name, 40);
+  if (!ID.test(id) || !(seller_id || seller_name)) return null;
+  return { encar_id: id, seller_id, seller_name };
+}
+
 /**
  * actions
  *  upsert  {car:{encar_id,...}}             차량 정보 등록·수정 (판매중으로)
@@ -40,6 +47,7 @@ export function carRow(c) {
  *  thumb   {encar_id, data(base64)}          목록용 작은 사진
  *  status  {encar_id, status:'sold'|'sale'}  판매완료 / 다시 판매중
  *  prune   {encar_id, keep:1}                판매완료 차 사진 정리 (앞 keep장만 남김)
+ *  sellers {items:[{encar_id,seller_id,seller_name}]}  어느 판매자 계정 차인지 (관리자만 보임)
  *  list    {}                                사이트에 있는 엔카 차량 목록
  *  usage   {}                                보관함·DB 사용량 (바이트)
  */
@@ -50,6 +58,12 @@ export async function handleUsedSync(body, token, deps) {
 
   if (body.action === 'list') return { status: 200, body: { ok: true, cars: await deps.db.listUsed() } };
   if (body.action === 'usage') return { status: 200, body: { ok: true, ...(await deps.db.storageUsage()) } };
+  if (body.action === 'sellers') {
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 2000)
+      .map((x) => sellerRow(x?.encar_id, x)).filter(Boolean);
+    if (items.length) await deps.db.setSellers(items.map((x) => ({ ...x, updated_at: now })));
+    return { status: 200, body: { ok: true, n: items.length } };
+  }
 
   const encarId = String(body.encar_id ?? body.car?.encar_id ?? '');
   if (!ID.test(encarId)) return { status: 400, body: { ok: false, error: 'encar_id' } };
@@ -57,6 +71,8 @@ export async function handleUsedSync(body, token, deps) {
   if (body.action === 'upsert') {
     const row = { ...carRow({ ...body.car, encar_id: encarId }), status: 'sale', sold_at: null, updated_at: now };
     const out = await deps.db.upsertUsed(row);
+    const sr = sellerRow(encarId, body.car);
+    if (sr) { try { await deps.db.setSellers([{ ...sr, updated_at: now }]); } catch { /* 판매자 표시 실패가 등록을 막지 않음 */ } }
     return { status: 200, body: { ok: true, id: out?.id } };
   }
 

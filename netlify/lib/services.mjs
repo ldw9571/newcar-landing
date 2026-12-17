@@ -58,6 +58,9 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
       const r = await req('used_cars?on_conflict=encar_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
       const [out] = await r.json(); return out;
     },
+    async setSellers(items) {
+      await req('used_car_sellers?on_conflict=encar_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(items) });
+    },
     async getUsed(encarId) {
       const r = await req(`used_cars?encar_id=eq.${q(encarId)}&select=*`);
       const [row] = await r.json(); return row || null;

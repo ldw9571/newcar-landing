@@ -446,3 +446,16 @@ begin
   if new.alert_sent is distinct from old.alert_sent then new.alert_sent := old.alert_sent; end if; -- 기록은 서버만
   return new;
 end $$;
+
+-- 14) 중고렌트 판매자 계정 (관리자만) --------------------------------------------
+create table if not exists public.used_car_sellers (
+  encar_id text primary key,
+  seller_id text not null default '',
+  seller_name text not null default '',
+  updated_at timestamptz not null default now()
+);
+alter table public.used_car_sellers enable row level security;
+revoke all on public.used_car_sellers from anon;
+grant select on public.used_car_sellers to authenticated;
+drop policy if exists "used sellers: perm read" on public.used_car_sellers;
+create policy "used sellers: perm read" on public.used_car_sellers for select to authenticated using (public.has_perm('used'));

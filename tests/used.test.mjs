@@ -6,10 +6,11 @@ import { handleLead } from '../netlify/lib/lead.mjs';
 const TOKEN = 'x'.repeat(32);
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
 function mem() {
-  const rows = new Map(); const files = [];
+  const rows = new Map(); const files = []; const sellers = new Map();
   return {
-    rows, files,
+    rows, files, sellers,
     db: {
+      setSellers: async (items) => items.forEach((x) => sellers.set(x.encar_id, x)),
       upsertUsed: async (r) => { const cur = rows.get(r.encar_id) || { id: 'u' + rows.size, photos: [], visible: true }; const n = { ...cur, ...r }; rows.set(r.encar_id, n); return n; },
       getUsed: async (id) => rows.get(id) || null,
       patchUsed: async (id, p) => Object.assign(rows.get(id), p),
@@ -28,6 +29,15 @@ test('토큰이 틀리거나 짧으면 거절', async () => {
   assert.equal(tokenOk('short', 'short'), false);
   assert.equal(tokenOk(TOKEN, ' SITE_SYNC_TOKEN=' + TOKEN + '\n'), true);
   assert.equal(tokenOk(TOKEN, '"' + TOKEN + '"'), true);
+});
+
+test('판매자 계정: 등록 때 같이 저장, 따로 일괄 저장, 손님용 표(used_cars)에는 안 들어감', async () => {
+  const m = mem(); const d = deps(m);
+  await handleUsedSync({ action: 'upsert', car: { encar_id: '41234567', title: '쏘렌토', seller_id: 'ehfql2005', seller_name: '호정' } }, TOKEN, d);
+  assert.equal(m.sellers.get('41234567').seller_name, '호정');
+  assert.equal('seller_id' in m.rows.get('41234567'), false);
+  const r = await handleUsedSync({ action: 'sellers', items: [{ encar_id: '41234568', seller_id: 'zxc9023', seller_name: '종화' }, { encar_id: 'bad', seller_id: 'x' }, { encar_id: '41234569' }] }, TOKEN, d);
+  assert.equal(r.body.n, 1); assert.equal(m.sellers.get('41234568').seller_id, 'zxc9023');
 });
 
 test('등록 → 사진 → 판매완료 → 다시 판매중', async () => {

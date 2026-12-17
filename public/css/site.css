@@ -1,5 +1,5 @@
-/* 신차렌트 홈페이지 — 차세대 디자인, 테마 6종 (관리자 > 사이트 디자인에서 선택)
-   <html data-theme="blue|ice|charcoal|mono|midnight|red">  색은 아래 변수만 바꾸면 됩니다. */
+/* 신차렌트 홈페이지 — 차세대 디자인, 테마 8종 (관리자 > 사이트 디자인에서 선택)
+   <html data-theme="blue|ice|charcoal|mono|midnight|red|skw|skg">  색은 아래 변수만 바꾸면 됩니다. */
 :root, [data-theme="blue"] {
   --bg:#F5F7FB; --top:#EEF2F9; --line2:#DCE3EE; --soft:#E9F0FE; --soft2:#E9EEF6; --line:#E5EAF2; --card:#fff;
   --tx:#0E1A33; --tx2:#33405A; --mu:#5E6A80; --pt:#2563EB; --pt2:#0E7490; --ptx:#fff;
@@ -32,6 +32,42 @@
 /* 빨간 배너·신청 띠 위 버튼은 흰색으로 (빨강 위 빨강 방지) */
 [data-theme="red"] .banner .btn-pt, [data-theme="red"] .apply .btn-pt { background: #fff; color: #E60012; box-shadow: 0 10px 24px rgba(0,0,0,.18); }
 [data-theme="red"] .banner .dealer i, [data-theme="red"] .apply .dealer i { background: #fff; color: #E60012; }
+/* SK 화이트 — 흰 바탕 + 빨강·주황 포인트, 오른쪽 카드 빨강→주황 */
+[data-theme="skw"] {
+  --bg:#FFFFFF; --top:#FFFFFF; --line2:#EEE; --soft:#FFF0EC; --soft2:#F5F3F2; --line:#EEEAE8; --card:#fff;
+  --tx:#111; --tx2:#333; --mu:#6B6B6B; --pt:#EA002C; --pt2:#F47725; --ptx:#fff;
+  --ptglow:0 10px 24px rgba(234,0,44,.25); --cta:#EA002C; --ctatx:#fff;
+  --bn:linear-gradient(120deg,#FFF4EF 0%,#FFFFFF 55%,#FFF7F2 100%); --bntx:#111; --bnmu:#5E5E5E; --bnline:rgba(234,0,44,.18); --bnglass:rgba(234,0,44,.05); --bnsel:#FFE3DA;
+  --g1:#F47725; --g2:#FFC7A6; --g3:#EA002C; --g1t:#F47725; --chip:#FFF0EA; --chipline:rgba(244,119,37,.45); --halo:rgba(244,119,37,.22);
+  --price:linear-gradient(90deg,#EA002C,#F47725); --side:linear-gradient(150deg,#EA002C 0%,#F23A1D 55%,#F47725 100%); --sidetx:#fff; --sidetx2:#fff; --sidebtn:#fff; --side1:#EA002C;
+  --logo:#EA002C; --photo:linear-gradient(180deg,#F6F4F3,#FBFAFA); --live:#fff; --r:16px; --rs:999px; --shadow:0 18px 40px rgba(17,17,17,.08);
+}
+[data-theme="skw"] .banner { border: 1px solid #F3E6E1; }
+[data-theme="skw"] .side .live { color: #EA002C; }
+[data-theme="skw"] .side .pts li::before { background-color: rgba(255,255,255,.25); }
+[data-theme="skw"] .stats { border-bottom: 3px solid; border-image: linear-gradient(90deg,#EA002C,#F47725) 1; }
+[data-theme="skw"] .apply { background: linear-gradient(120deg,#EA002C,#F47725) !important; }
+[data-theme="skw"] .apply .btn-pt { background:#fff; color:#EA002C; }
+
+/* SK 윙 — 배너 빨강→주황, 오른쪽 카드 흰색 */
+[data-theme="skg"] {
+  --bg:#F6F5F4; --top:#fff; --line2:#ECE7E4; --soft:#FFF0EA; --soft2:#F1EEEC; --line:#ECE7E4; --card:#fff;
+  --tx:#141414; --tx2:#333; --mu:#666; --pt:#EA002C; --pt2:#F47725; --ptx:#fff;
+  --ptglow:0 10px 26px rgba(234,0,44,.28); --cta:#141414; --ctatx:#fff;
+  --bn:linear-gradient(118deg,#EA002C 0%,#EF2A24 45%,#F47725 100%); --bntx:#fff; --bnmu:#FFE6DA; --bnline:rgba(255,255,255,.4); --bnglass:rgba(255,255,255,.14); --bnsel:#C9001F;
+  --g1:#FFD2B5; --g2:#fff; --g3:#fff; --g1t:#FFE3CF; --chip:rgba(255,255,255,.18); --chipline:rgba(255,255,255,.5); --halo:rgba(255,255,255,.28);
+  --price:linear-gradient(90deg,#fff,#FFE3CF); --side:#FFFFFF; --sidetx:#EA002C; --sidetx2:#141414; --sidebtn:#EA002C; --side1:#fff;
+  --logo:#EA002C; --photo:linear-gradient(180deg,#EFECEA,#F8F7F6); --live:#EA002C; --r:18px; --rs:12px; --shadow:0 20px 40px rgba(20,20,20,.10);
+}
+[data-theme="skg"] .banner .btn-pt, [data-theme="skg"] .apply .btn-pt { background:#fff; color:#EA002C; box-shadow:0 10px 24px rgba(0,0,0,.15); }
+[data-theme="skg"] .side { border: 1px solid #F1E4DF; color:#141414; }
+[data-theme="skg"] .side .live { color:#fff; }
+[data-theme="skg"] .side .d { color:#555; }
+[data-theme="skg"] .side .pts { border-top-color:#F0E6E2; }
+[data-theme="skg"] .side .pts li { color:#333; }
+[data-theme="skg"] .side .pts li::before { background-color:#F47725; }
+[data-theme="skg"] .side .rings { opacity:.25; }
+[data-theme="skg"] .side .play svg path[fill="none"] { stroke:#fff; }
 [data-theme="mono"] {
   --bg:#F4F4F2; --top:#EAEAE7; --line2:#D6D6D2; --soft:#FFEDE5; --soft2:#E8E8E5; --line:#E2E2DE; --card:#fff;
   --tx:#111111; --tx2:#333333; --mu:#5F5F5B; --pt:#C2410C; --pt2:#111111; --ptx:#fff; --ptglow:none; --cta:#111111; --ctatx:#fff;

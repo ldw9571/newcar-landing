@@ -24,3 +24,25 @@ window.SITE_CONFIG = {
     liveTitle: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!'
   }
 };
+
+// ---------- 개발 사이트 (dev--newcar-landing.netlify.app) ----------
+// 개발 주소에서는 개발용 Supabase를 씀 → 운영 DB에는 손이 닿지 않음
+// 개발용 값이 비어 있으면 예시 데이터로만 보여주는 "미리보기 모드"가 됨 (역시 운영 DB 안 씀)
+(function () {
+  var DEV = {
+    supabaseUrl: '',      // 개발용 Supabase Project URL
+    supabaseAnonKey: ''   // 개발용 publishable key
+  };
+  var h = location.hostname;
+  if (!/^dev--/.test(h)) return;
+  window.SITE_CONFIG.supabaseUrl = DEV.supabaseUrl;
+  window.SITE_CONFIG.supabaseAnonKey = DEV.supabaseAnonKey;
+  window.SITE_CONFIG.isDev = true;
+  document.addEventListener('DOMContentLoaded', function () {
+    var b = document.createElement('div');
+    b.textContent = DEV.supabaseUrl ? '개발용 사이트 · 운영과 별개' : '개발용 사이트 · 미리보기 데이터';
+    b.setAttribute('style', 'position:fixed;left:12px;bottom:12px;z-index:99999;padding:6px 12px;border-radius:999px;background:#111;color:#FFD400;font:700 12px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none');
+    document.body.appendChild(b);
+  });
+})();
+

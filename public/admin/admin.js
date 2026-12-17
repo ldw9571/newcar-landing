@@ -86,7 +86,7 @@ if (live) {
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
-    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00', side_mode: 'dealer', side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기', tv_title: '상담 영상', privacy_name: '', privacy_phone: '', privacy_email: '' },
+    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, sms_balance: 2800, sms_low_balance: 3000, sms_worker_seen: new Date(now - 30e3).toISOString(), sms_balance_at: new Date(now - 3600e3).toISOString(), brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00', side_mode: 'dealer', side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기', tv_title: '상담 영상', privacy_name: '', privacy_phone: '', privacy_email: '' },
     used: [
       { id: 'u1', encar_id: '41234567', title: '현대 더 뉴 그랜저 2.5 캘리그래피', manufacturer: '현대', model: '그랜저', year_month: '202305', mileage: 18000, fuel: '가솔린', monthly_fee: 69, residual_month: 32, photos: [], status: 'sale', visible: true, encar_url: 'https://fem.encar.com/cars/detail/41234567', contents: '', created_at: new Date(now - 5 * HOUR).toISOString() },
       { id: 'u2', encar_id: '41234568', title: '기아 쏘렌토 하이브리드 시그니처', manufacturer: '기아', model: '쏘렌토', year_month: '202402', mileage: 9000, fuel: '하이브리드', monthly_fee: 85, residual_month: 44, photos: [], status: 'sold', sold_at: new Date(now - 20 * HOUR).toISOString(), visible: true, encar_url: '', contents: '', created_at: new Date(now - 50 * HOUR).toISOString() }
@@ -157,7 +157,32 @@ async function boot() {
   const start = (location.hash || '#cars').slice(1);
   show(VIEWS.includes(start) && can(start) ? start : VIEWS.find(can));
   refreshTodayCount();
+  checkSmsHealth(); setInterval(checkSmsHealth, 60e3);
 }
+
+/* ---------- 문자 이상 경고 (모든 화면 맨 위 빨간 띠) ---------- */
+async function checkSmsHealth() {
+  const box = $('#smsAlert'); if (!box) return;
+  try {
+    const s = await api.settings();
+    if (!s || !('sms_balance' in s) && !('sms_worker_seen' in s)) { box.classList.add('hidden'); return; }
+    let leads = [];
+    try { leads = await api.leads(new Date(Date.now() - 24 * HOUR).toISOString()); } catch { /* 상담 권한 없음 */ }
+    const old = (l) => Date.now() - Date.parse(l.created_at) > 3 * 60e3;
+    const waiting = leads.filter((l) => l.sms_status === 'queued' && old(l)).length;
+    const lost = leads.filter((l) => ['expired', 'failed'].includes(l.sms_status)).length;
+    const msgs = [];
+    if (s.sms_balance != null && s.sms_balance < (s.sms_low_balance ?? 3000)) msgs.push(`문자 잔액이 <b>${won(s.sms_balance)}원</b> 남았어요. 솔라피에서 충전해 주세요 (약 ${won(Math.floor(s.sms_balance / 20))}건).`);
+    if (waiting) msgs.push(`문자가 못 나가고 있는 상담이 <b>${waiting}건</b> 있어요. 잔액이나 홈서버를 확인해 주세요. 상담 내용은 목록에 저장돼 있어요.`);
+    if (lost) msgs.push(`최근 24시간 동안 문자를 못 보낸 상담이 <b>${lost}건</b> 있어요. 상담 목록에서 직접 확인해 주세요.`);
+    if (s.sms_enabled && s.sms_worker_seen && Date.now() - Date.parse(s.sms_worker_seen) > 10 * 60e3) {
+      msgs.push(`홈서버 문자 발송기가 <b>${Math.round((Date.now() - Date.parse(s.sms_worker_seen)) / 60e3)}분째</b> 응답이 없어요. 신청은 저장되고 홈서버가 켜지면 문자가 나가요.`);
+    }
+    box.innerHTML = msgs.length ? `<b class="ttl">⚠ 상담 문자 확인 필요</b><ul>${msgs.map((m) => `<li>${m}</li>`).join('')}</ul>${can('leads') ? '<button class="btn btn-sm" type="button" data-go="leads">상담 목록 보기</button>' : ''}${can('sms') ? ' <button class="btn btn-sm" type="button" data-go="sms">문자 설정</button>' : ''}` : '';
+    box.classList.toggle('hidden', !msgs.length);
+  } catch { /* 경고 확인 실패는 조용히 */ }
+}
+$('#smsAlert').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go); });
 
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -598,6 +623,8 @@ async function loadSms() {
   $('#smsOn').setAttribute('aria-checked', String(!!s.sms_enabled));
   $('#rcpts').innerHTML = ''; (s.sms_recipients?.length ? s.sms_recipients : ['']).forEach(rcptRow);
   smsForm.elements.dedupe_hours.value = s.dedupe_hours; smsForm.elements.ip_per_hour.value = s.ip_per_hour; smsForm.elements.daily_cap.value = s.daily_cap;
+  $('#lowBalLine').hidden = !('sms_low_balance' in s);
+  if ('sms_low_balance' in s) smsForm.elements.sms_low_balance.value = s.sms_low_balance;
   $$('input[name="sms_format"]', smsForm).forEach((r) => (r.checked = r.value === s.sms_format));
   $('#alertOn').setAttribute('aria-checked', String(s.alert_enabled !== false));
   smsForm.elements.alert_recipients.value = (s.alert_recipients || []).map(fmtPhone).join(', ');
@@ -614,7 +641,8 @@ async function loadSms() {
   else {
     const ago = Math.round((Date.now() - Date.parse(s.sms_worker_seen)) / 1000);
     const okNow = ago < 120;
-    hs.innerHTML = `<span class="pill ${okNow ? 'p-ok' : 'p-bad'}">${okNow ? '정상' : '응답 없음'}</span> 마지막 확인 ${ago < 60 ? ago + '초' : ago < 3600 ? Math.round(ago / 60) + '분' : Math.round(ago / 3600) + '시간'} 전${s.sms_worker_ip ? ` · 홈서버 주소 ${esc(s.sms_worker_ip)}` : ''}${okNow ? '' : '<br><small class="muted">홈서버가 꺼져 있거나 인터넷이 끊겼어요. 신청은 저장되고, 홈서버가 다시 켜지면 밀린 문자가 나가요(24시간 이내).</small>'}`;
+    hs.innerHTML = `<span class="pill ${okNow ? 'p-ok' : 'p-bad'}">${okNow ? '정상' : '응답 없음'}</span> 마지막 확인 ${ago < 60 ? ago + '초' : ago < 3600 ? Math.round(ago / 60) + '분' : Math.round(ago / 3600) + '시간'} 전${s.sms_worker_ip ? ` · 홈서버 주소 ${esc(s.sms_worker_ip)}` : ''}${okNow ? '' : '<br><small class="muted">홈서버가 꺼져 있거나 인터넷이 끊겼어요. 신청은 저장되고, 홈서버가 다시 켜지면 밀린 문자가 나가요(24시간 이내).</small>'}`
+      + (s.sms_balance != null ? `<br>솔라피 잔액 <b class="${s.sms_balance < (s.sms_low_balance ?? 3000) ? 'bad-num' : ''}">${won(s.sms_balance)}원</b> <small class="muted">(약 ${won(Math.floor(s.sms_balance / 20))}건 · ${fmtTime(s.sms_balance_at)} 확인 · 3시간마다)</small>` : '<br><small class="muted">솔라피 잔액: 아직 확인 전 (홈서버가 3시간마다 확인)</small>');
   }
   $('#stSent').textContent = sent + '건';
   $('#stSkip').textContent = today.filter((l) => ['skipped_dup', 'skipped_cap', 'blocked_ip'].includes(l.sms_status)).length + '건';
@@ -642,8 +670,9 @@ smsForm.addEventListener('submit', async (e) => {
     if (badA) return toast(`알림 번호를 확인해 주세요: ${badA}`);
     patch.alert_enabled = $('#alertOn').getAttribute('aria-checked') === 'true'; patch.alert_recipients = [...new Set(al)];
   }
+  if ('sms_low_balance' in (state.settings || {})) patch.sms_low_balance = int('sms_low_balance', 0, 1000000);
   if (patch.sms_enabled && !patch.sms_recipients.length) toast('받는 번호가 없으면 문자가 가지 않아요');
-  try { await api.saveSettings(patch); toast('설정을 저장했습니다'); await loadSms(); } catch (err) { toast('저장 실패: ' + err.message); }
+  try { await api.saveSettings(patch); toast('설정을 저장했습니다'); await loadSms(); checkSmsHealth(); } catch (err) { toast('저장 실패: ' + err.message); }
 });
 
 /* ---------- 사이트 디자인 ---------- */

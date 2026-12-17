@@ -44,6 +44,7 @@
   </nav>
 
   <main class="main">
+    <div class="sms-alert hidden" id="smsAlert" role="alert"></div>
     <p class="demo hidden" id="demoNote">미리보기 모드입니다. config.js에 Supabase 정보를 넣기 전이라 예시 데이터로 보여주고, 저장해도 새로고침하면 사라집니다.</p>
 
     <!-- 차량 관리 -->
@@ -185,6 +186,7 @@
             <div class="line"><div><p class="t">같은 연락처 재발송 제한</p><p class="d">이 시간 안에 같은 번호가 또 신청하면 문자 생략 (0 = 제한 없음)</p></div><label class="num"><input name="dedupe_hours" type="number" min="0" max="720" aria-label="재발송 제한 시간">시간</label></div>
             <div class="line"><div><p class="t">같은 접속 주소(IP) 신청 제한</p><p class="d">1시간에 이 건수를 넘으면 신청 자체를 받지 않음</p></div><label class="num">1시간에<input name="ip_per_hour" type="number" min="1" max="100" aria-label="시간당 신청 수">건</label></div>
             <div class="line"><div><p class="t">하루 문자 알림 상한</p><p class="d">넘으면 문자는 멈추고 상담 목록에만 저장 (신청 1건 기준)</p></div><label class="num"><input name="daily_cap" type="number" min="0" max="1000" aria-label="하루 문자 상한">건</label></div>
+            <div class="line" id="lowBalLine"><div><p class="t">잔액 알림 기준</p><p class="d">솔라피 잔액이 이 아래로 내려가면 받는 번호·알림 번호로 하루 1번 문자 (관리자 화면에도 빨간 안내)</p></div><label class="num"><input name="sms_low_balance" type="number" min="0" max="1000000" step="500" aria-label="잔액 알림 기준">원</label></div>
           </div>
           <div class="panel pad">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">

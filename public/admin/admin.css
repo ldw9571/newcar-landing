@@ -147,3 +147,9 @@ tr.off td{color:#8A94A3;background:#FAFBFC}
 
 .seller-sel { margin-left: auto; height: 34px; padding: 0 10px; border: 1px solid var(--line, #D9DEE5); border-radius: 8px; background: #fff; font: inherit; font-size: 13px; }
 .seller-tag { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 6px; background: #EEF2F7; color: #3A4656; font-size: 12px; font-weight: 600; }
+
+.sms-alert { margin: 0 0 18px; padding: 14px 18px; border-radius: 12px; background: #FFF1F1; border: 1.5px solid #F5A3A3; color: #8A1111; font-size: 14px; line-height: 1.55; }
+.sms-alert .ttl { display: block; font-size: 15px; margin-bottom: 4px; }
+.sms-alert ul { margin: 0 0 10px; padding-left: 18px; }
+.sms-alert .btn { background: #fff; }
+.bad-num { color: #C8102E; }

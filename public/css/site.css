@@ -483,3 +483,4 @@ input, select, textarea, button { font-family: inherit; }
 .side .play svg path[fill="none"] { stroke: var(--side1); }
 .side .play b { font-weight: 700; }
 @media (max-width: 760px) { .side .pts { margin-top: 14px; padding-top: 12px; gap: 7px; } }
+#tv[hidden] { display: none; }

@@ -405,6 +405,8 @@
     var main = Array.isArray(v.list) && v.list.length ? v.list : (v.live ? [{ id: v.live, title: v.liveTitle || '라이브 방송' }] : []);
     var live = $('[data-yt="live"]');
     if (live) setupMainVideos(live, main);
+    var tv = $('#tv');  // 영상이 하나도 없으면 영상 구역 전체를 숨김 (빈 제목만 남지 않게)
+    if (tv) tv.hidden = !main.length && !v.shorts;
     var box = $('[data-yt="shorts"]');
     if (!box) return;
     box.innerHTML = ''; box.style.display = '';

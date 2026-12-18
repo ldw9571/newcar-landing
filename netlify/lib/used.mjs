@@ -51,7 +51,7 @@ export function skInfo(i, prod) {
     images: [...new Set(list(i.images, 6).map(skImg).filter(Boolean))].slice(0, 4),
     conditions: list(i.conditions, 12).map((c) => ({
       name: clean(c?.name, 30),
-      options: list(c?.options, 10).map((o) => clean(o, 40)).filter(Boolean)
+      options: list(c?.options, 10).map((o) => clean(o, 40)).filter((o) => o && !/인수/.test(o)) // 인수형은 안 함 (선택형만)
     })).filter((c) => c.name && c.options.length),
     sk_url: `https://www.skdirect.co.kr/nc-detail/${prod}`
   };

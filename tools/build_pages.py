@@ -11,7 +11,7 @@ SITE_URL = 'https://newcar-landing.netlify.app'
 
 NAV = [('cars', '/cars.html', '신차 장기렌트'), ('instant', '/instant.html', '즉시출고'), ('used', '/used.html', '중고렌트'),
        ('self', '/self-quote.html', '셀프 견적'), ('verify', '/verify.html', '견적 검증')]
-OUT = {'index': 'index.html', 'cars': 'cars.html', 'instant': 'instant.html', 'used': 'used.html', 'used-car': 'used-car.html',
+OUT = {'index': 'index.html', 'cars': 'cars.html', 'instant': 'instant.html', 'used': 'used.html', 'used-car': 'used-car.html', 'car': 'car.html',
        'self-quote': 'self-quote.html', 'verify': 'verify.html', 'apply': 'apply.html'}
 
 head, header, footer, modal, apply = (read(f'src/partials/{n}.html') for n in ('head', 'header', 'footer', 'car-modal', 'apply'))
@@ -21,7 +21,7 @@ for src, out in OUT.items():
     m = re.match(r'<!-- page: (.*?) \| title: (.*?) \| desc: (.*?) \| modal: (\d) -->\n', body)
     page, title, desc, use_modal = m.groups()
     body = body[m.end():].replace('{{apply}}', apply)
-    active = {'used-car': 'used'}.get(page, page)
+    active = {'used-car': 'used', 'car': 'cars'}.get(page, page)
     nav = '\n'.join(f'      <a href="{h}"{" aria-current=\"page\"" if k == active else ""}>{"<b>" + t + "</b>" if k == "cars" else t}</a>' for k, h, t in NAV)
     mnav = ''.join(f'<a href="{h}">{t}</a>' for k, h, t in NAV)
     hdr = header.replace('{{nav}}', nav).replace('{{mnav}}', mnav).replace('{{req_cur}}', ' aria-current="page"' if page == 'apply' else '')

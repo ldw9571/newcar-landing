@@ -87,7 +87,9 @@ if (live) {
     cars: [
       { id: 'd1', brand: 'KIA', name: '쏘렌토 하이브리드', trim: '1.6T 노블레스', category: '국산', monthly_price: 450000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '즉시출고', body_type: 'suv', featured: true, visible: true, sort: 10 },
       { id: 'd2', brand: 'TESLA', name: '모델Y', trim: 'RWD · 전기 · 5인승', category: '전기', monthly_price: 500000, term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'suv', featured: true, visible: true, sort: 20 },
-      { id: 'd3', brand: 'BMW', name: '520i M 스포츠', trim: '가솔린 · 2.0', category: '수입', monthly_price: 790000, term_text: '48개월', deposit_text: '선수금 20%', mileage_text: '연 2만km', badge: '특판', body_type: 'sedan', featured: false, visible: false, sort: 30 }
+      { id: 'd3', brand: 'BMW', name: '520i M 스포츠', trim: '가솔린 · 2.0', category: '수입', monthly_price: 790000, term_text: '48개월', deposit_text: '선수금 20%', mileage_text: '연 2만km', badge: '특판', body_type: 'sedan', featured: false, visible: false, sort: 30 },
+      { id: 'd4', brand: '기아', name: '셀토스', trim: '1.6 가솔린 터보 트렌디 2WD · 하이브리드(G)', category: '국산', monthly_price: 208700, term_text: '48개월', deposit_text: '보증금 상담', mileage_text: '주행거리 상담', badge: '즉시출고', body_type: 'suv', featured: false, visible: true, sort: 500, instant: true, stock: 20, source: 'skdirect', sk_prod_id: 'MP0000000627', image_url: null, image_custom: false, sk_info: { images: ['/img/og.jpg'] } },
+      { id: 'd5', brand: '현대', name: '투싼', trim: '가솔린 1.6 터보 H-픽 4WD · 휘발유', category: '국산', monthly_price: 301000, term_text: '48개월', deposit_text: '보증금 상담', mileage_text: '주행거리 상담', badge: '', body_type: 'suv', featured: false, visible: true, sort: 500, instant: false, stock: 0, source: 'skdirect', sk_prod_id: 'MP0000000700', image_url: null, image_custom: false, sk_info: { images: [] } }
     ],
     leads: [
       mk(0.5, '김민수', '01012345678', '개인', 'KIA 쏘렌토 하이브리드', '출고 기간 궁금합니다', 'sent'),
@@ -234,22 +236,36 @@ $('#openSite').addEventListener('click', () => window.open('/', '_blank', 'noope
 $$('.side [data-view]').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
 
 /* ---------- 차량 관리 ---------- */
+const noPhoto = (c) => c.source === 'skdirect' && !c.image_url;
 async function loadCars() {
   state.cars = await api.cars();
+  renderCars();
+}
+function renderCars() {
   const rows = $('#carRows');
+  const mode = $('#carShow').value;
+  const np = state.cars.filter(noPhoto).length;
+  const pill = $('#noPhotoPill'); pill.classList.toggle('hidden', !np); pill.textContent = `사진 없는 차 ${np}대`;
+  const shown = state.cars.map((c, i) => [c, i]).filter(([c]) => mode === 'all' || (mode === 'manual' && c.source !== 'skdirect') || (mode === 'sk' && c.source === 'skdirect') || (mode === 'nophoto' && noPhoto(c)));
+  $('#carCount').textContent = `${shown.length}대` + (mode !== 'all' ? ` / 전체 ${state.cars.length}대` : '');
   if (!state.cars.length) { rows.innerHTML = '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">등록된 차량이 없습니다. 오른쪽 위 [＋ 차량 등록]을 눌러 주세요.</td></tr>'; return; }
-  rows.innerHTML = state.cars.map((c, i) => `
+  if (!shown.length) { rows.innerHTML = '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">해당하는 차량이 없어요.</td></tr>'; return; }
+  const canMove = mode === 'all';
+  rows.innerHTML = shown.map(([c, i]) => `
     <tr class="${c.visible ? '' : 'off'}">
-      <td style="white-space:nowrap"><button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button></td>
-      <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : '<span class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A94A3">사진 없음</span>'}</td>
-      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}<br><small class="muted">${esc([c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
+      <td style="white-space:nowrap">${canMove ? `<button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button>` : ''}</td>
+      <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : `<span class="thumb${noPhoto(c) ? ' thumb-miss' : ''}" style="display:flex;align-items:center;justify-content:center;font-size:11px">사진 없음</span>`}</td>
+      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}${c.image_custom ? ' <span class="pill p-ok">내 사진</span>' : ''}<br><small class="muted">${esc(c.source === 'skdirect' ? c.trim : [c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
       <td>${esc(c.category)}</td>
       <td class="price">월 ${won(c.monthly_price)}원</td>
-      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}${c.source === 'skdirect' ? `<br><small class="muted" title="홈서버가 6시간마다 SK 다이렉트 빠른배송 목록으로 맞춤. 고친 내용은 다음 갱신 때 덮어써져요">SK 연동 · 자동 갱신</small>` : ''}</td>
+      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}${c.source === 'skdirect' ? `<br><small class="muted" title="홈서버가 6시간마다 SK 다이렉트 빠른배송 목록으로 맞춰요. 가격·이름은 다음 갱신 때 SK 내용으로 돌아가고, 직접 고른 사진은 그대로 남아요">SK 연동 · 자동 갱신</small>` : ''}</td>
       <td><button class="sw" type="button" role="switch" aria-checked="${c.visible}" aria-label="${esc(c.name)} 홈페이지 노출" data-vis="${esc(c.id)}"></button></td>
-      <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm" type="button" data-edit="${esc(c.id)}">수정</button> <button class="btn btn-sm btn-danger" type="button" data-del="${esc(c.id)}">삭제</button></div></td>
+      <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm${noPhoto(c) ? ' btn-accent' : ''}" type="button" data-edit="${esc(c.id)}">${noPhoto(c) ? '사진 넣기' : '수정'}</button> <button class="btn btn-sm btn-danger" type="button" data-del="${esc(c.id)}">삭제</button></div></td>
     </tr>`).join('');
 }
+$('#carShow').addEventListener('change', renderCars);
+$('#noPhotoPill').addEventListener('click', () => { $('#carShow').value = 'nophoto'; renderCars(); });
+$('#noPhotoPill').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#carShow').value = 'nophoto'; renderCars(); } });
 
 $('#carRows').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
@@ -277,9 +293,30 @@ function openEditor(c) {
   carForm.elements.instant.checked = !!v.instant; carForm.elements.stock.value = v.stock || '';
   $('#ptbl').innerHTML = ''; (Array.isArray(v.price_table) ? v.price_table : []).forEach(ptRow);
   showPreview(v.image_url || '', /\.png($|\?)/i.test(v.image_url || '')); resetCut();
+  state.pickedImage = null;
+  const sk = c && c.source === 'skdirect';
+  $('#skPhoto').classList.toggle('hidden', !sk);
+  if (sk) {
+    const cands = (c.sk_info?.images || []);
+    $('#skCands').innerHTML = cands.length ? '<small class="muted">SK 사진 후보 (눌러서 고르기)</small><div>' + cands.map((u, i) => `<button type="button" class="sk-cand" data-cand="${i}" aria-label="후보 사진 ${i + 1}"><img src="${esc(u)}" alt="" onerror="this.parentNode.classList.add('bad')"></button>`).join('') + '</div>' : '<small class="muted">SK가 준 사진 후보가 없어요. 아래에서 직접 올려 주세요.</small>';
+    $('#skRevert').classList.toggle('hidden', !c.image_custom);
+  }
   carForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); carForm.elements.name.focus();
 }
 $('#newCar').addEventListener('click', () => openEditor(null));
+$('#skCands').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cand]'); if (!b || b.classList.contains('bad')) return;
+  state.pickedImage = state.editing.sk_info.images[Number(b.dataset.cand)]; state.pendingImage = null;
+  $$('.sk-cand', $('#skCands')).forEach((x) => x.classList.toggle('on', x === b));
+  showPreview(state.pickedImage, true); toast('저장을 누르면 이 사진으로 바뀌어요');
+});
+$('#skRevert').addEventListener('click', async () => {
+  const c = state.editing; if (!c) return;
+  try {
+    await api.patchCar(c.id, { image_custom: false, image_url: c.sk_info?.images?.[0] || null });
+    carForm.classList.add('hidden'); toast('SK 사진으로 되돌렸어요'); await loadCars();
+  } catch (err) { toast('실패: ' + err.message); }
+});
 $('#cancelCar').addEventListener('click', () => carForm.classList.add('hidden'));
 
 // 사진은 올리기 전에 가로 1600px로 줄여서 용량을 아낌
@@ -306,7 +343,7 @@ function resetCut() {
 }
 $('#carImg').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { state.pendingImage = await shrink(f); showPreview(URL.createObjectURL(state.pendingImage), f.type === 'image/png'); resetCut(); }
+  try { state.pickedImage = null; state.pendingImage = await shrink(f); showPreview(URL.createObjectURL(state.pendingImage), f.type === 'image/png'); resetCut(); }
   catch (err) { toast(err.message); e.target.value = ''; }
 });
 
@@ -434,6 +471,10 @@ carForm.addEventListener('submit', async (e) => {
       instant: f.instant.checked, stock: Math.max(0, Math.min(999, Number(f.stock.value) || 0)), price_table: readPt()
     };
     if (state.pendingImage) row.image_url = await api.upload(state.pendingImage);
+    if (state.editing?.source === 'skdirect') {
+      if (state.pendingImage) row.image_custom = true;
+      else if (state.pickedImage) { row.image_url = state.pickedImage; row.image_custom = true; }
+    }
     if (row.price_table === null) { btn.disabled = false; return; }
     const saved = await api.saveCar(row);
     carForm.classList.add('hidden'); toast('저장했습니다. 홈페이지에 바로 반영돼요'); await loadCars();

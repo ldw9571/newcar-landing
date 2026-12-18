@@ -53,6 +53,11 @@
       <div class="head"><div><h1>신차 관리</h1><p>여기서 등록한 차량이 홈페이지 "신차 장기렌트"·"즉시출고"·"셀프 견적"에 바로 나옵니다.</p></div><button class="btn btn-accent" type="button" id="newCar">＋ 차량 등록</button></div>
       <div class="cars-layout">
         <div class="panel tbl-wrap">
+          <div class="car-filter" id="carFilter">
+            <label class="pchk">보기 <select id="carShow"><option value="all">전체</option><option value="manual">직접 등록한 차</option><option value="sk">SK 연동 차</option><option value="nophoto">사진 없는 차</option></select></label>
+            <span class="pill p-bad hidden" id="noPhotoPill" role="button" tabindex="0"></span>
+            <small class="muted" id="carCount"></small>
+          </div>
           <table><thead><tr><th>순서</th><th>사진</th><th>차량</th><th>분류</th><th>월 납입금</th><th>표시</th><th>노출</th><th></th></tr></thead><tbody id="carRows"></tbody></table>
         </div>
         <form class="panel editor hidden" id="carForm">
@@ -85,6 +90,11 @@
             <label class="fld">사진 없을 때 그림<select name="body_type"><option value="suv">SUV</option><option value="sedan">세단</option></select></label>
           </div>
           <div class="fld">사진
+            <div class="sk-photo hidden" id="skPhoto">
+              <p class="muted" style="margin:0 0 6px">SK 연동 차예요. 여기서 고르거나 올린 사진은 매일 SK 갱신 때도 그대로 남아요.</p>
+              <div class="sk-cands" id="skCands"></div>
+              <button class="btn btn-sm hidden" type="button" id="skRevert">SK 사진으로 되돌리기</button>
+            </div>
             <div class="drop"><img id="carImgPreview" alt="" class="hidden"><span><input type="file" id="carImg" accept="image/jpeg,image/png,image/webp"><br><small>가로로 긴 사진 추천 · 15MB 이하</small></span></div>
             <div class="cut-row">
               <button class="btn" type="button" id="carCut" disabled>✂ 배경 지우기 (누끼)</button>

@@ -187,3 +187,9 @@ test('nc_sync: 전체 신차 + 빠른배송 구분, 직접 올린 사진은 유�
   const o2 = await handleUsedSync({ action: 'nc_sync', items: many.slice(0, 10).map((m) => it(m.sk_prod_id, true, null)) }, T, deps2);
   assert.equal(hid2.length, 0); assert.equal(o2.body.held, 20);
 });
+
+test('skInfo: 인수형 조건은 빼고 선택형만', async () => {
+  const { skInfo } = await import('../netlify/lib/used.mjs');
+  const i = skInfo({ conditions: [{ name: '반납조건', options: ['계약 종료 후 선택', '계약 종료 후 인수'] }, { name: '인수만', options: ['인수'] }] }, 'MP0000000001');
+  assert.deepEqual(i.conditions, [{ name: '반납조건', options: ['계약 종료 후 선택'] }]);
+});

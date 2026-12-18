@@ -251,8 +251,11 @@
   /* ---------- 신차 카드 ---------- */
   function carCard(c) {
     var stock = c.instant && c.stock > 0 ? '<span class="stock">즉시출고 ' + Number(c.stock) + '대</span>' : (c.instant ? '<span class="stock">즉시출고</span>' : '');
-    return '<article class="card lift"><div class="ph"><div class="in">' + carVisual(c) + '</div>' + (c.badge ? '<span class="badge">' + esc(c.badge) + '</span>' : '') + stock + '</div>' +
-      '<div class="bd"><p class="br">' + esc(c.brand) + '</p><h3>' + esc(c.name) + '</h3><p class="cd">' + esc(cond(c)) + '</p>' +
+    // 상세 페이지는 아직 개발 사이트에서만 (운영은 카드에서 바로 견적 요청)
+    var href = cfg.isDev && !/^demo-/.test(c.id) ? '/car.html?id=' + encodeURIComponent(c.id) : '';
+    var vis = href ? '<a class="in" href="' + href + '" aria-label="' + esc(fullName(c)) + ' 자세히 보기">' + carVisual(c) + '</a>' : '<div class="in">' + carVisual(c) + '</div>';
+    return '<article class="card lift"><div class="ph">' + vis + (c.badge ? '<span class="badge">' + esc(c.badge) + '</span>' : '') + stock + '</div>' +
+      '<div class="bd"><p class="br">' + esc(c.brand) + '</p><h3>' + (href ? '<a href="' + href + '">' + esc(c.name) + '</a>' : esc(c.name)) + '</h3><p class="cd">' + esc(cond(c)) + '</p>' +
       '<p class="price"><span class="m">월</span><span class="v">' + won(c.monthly_price) + '</span><span class="w">원~</span></p></div>' +
       '<button class="go" type="button" data-open="' + esc(c.id) + '">이 차로 견적 요청하기</button></article>';
   }
@@ -609,6 +612,69 @@
     }).catch(function () { box.innerHTML = '<p class="empty">매물을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>'; });
   }
 
+  /* ---------- 신차 상세 ---------- */
+  function setupCarDetail() {
+    var box = $('#carDetail'), id = qs('id');
+    var req = live ? (/^[0-9a-f-]{36}$/i.test(id) ? sb('cars?select=*&visible=eq.true&id=eq.' + id) : Promise.resolve([]))
+      : Promise.resolve(SAMPLE_CARS.filter(function (c) { return c.id === id; }));
+    req.then(function (rows) {
+      var c = rows[0];
+      if (!c) { box.innerHTML = '<p class="empty">찾는 차량이 없어요. 판매가 끝났거나 내려간 차량일 수 있어요. <a href="/cars.html">목록으로</a></p>'; return; }
+      var info = c.sk_info || {};
+      document.title = fullName(c) + ' 장기렌트 | ' + (document.title.split('|')[1] || '').trim();
+      if (c.instant) { var back = $('#carBack'); if (back) { back.href = '/instant.html'; back.textContent = '← 즉시출고 목록'; } }
+      var specs = [['출고가', info.factory_price ? won(info.factory_price) + '원' : ''], ['연료', info.fuel], ['연식', info.year ? info.year + '년형' : ''],
+        ['인승', info.seats ? info.seats + '인승' : ''], ['배기량', info.engine_cc ? Number(info.engine_cc).toLocaleString('ko-KR') + 'cc' : ''], ['구동', info.drive],
+        ['대표 색상', info.color], ['계약 기간', c.term_text], ['즉시출고', c.instant ? (c.stock ? c.stock + '대 남음' : '가능') : '']]
+        .filter(function (r) { return r[1]; }).map(function (r) { return '<tr><th scope="row">' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('');
+      var conds = (info.conditions || []).map(function (g, gi) {
+        return '<fieldset class="cd-opt"><legend>' + esc(g.name) + '</legend><div>' + g.options.map(function (o, oi) {
+          return '<button type="button" aria-pressed="false" data-g="' + gi + '" data-o="' + oi + '">' + esc(o) + '</button>';
+        }).join('') + '</div></fieldset>';
+      }).join('');
+      box.innerHTML =
+        '<div class="ud-gal"><div class="ud-main cd-main">' + carVisual(c) + (c.instant ? '<span class="cd-fast">즉시출고</span>' : '') + '</div>' +
+          (conds ? '<div class="cd-conds"><h2 class="sq-t">원하는 조건을 골라 주세요 <small class="muted">(선택)</small></h2>' + conds +
+            '<p class="muted cd-note">고른 조건은 견적 요청에 같이 보내져요. 조건마다 월 금액이 달라져서 정확한 금액은 상담에서 안내해 드려요.</p></div>' : '') +
+        '</div>' +
+        '<div class="ud-info">' +
+          '<p class="eyebrow">' + (c.instant ? '즉시출고 · ' : '') + '신차 장기렌트</p><h1 class="ud-title">' + esc(fullName(c)) + '</h1>' +
+          (c.trim ? '<p class="muted" style="margin:6px 0 0">' + esc(c.trim) + '</p>' : '') +
+          ((info.tags || []).length ? '<p class="cd-tags">' + info.tags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</p>' : '') +
+          '<p class="price big"><span class="m">월</span><span class="v">' + won(c.monthly_price) + '</span><span class="w">원~</span></p>' +
+          '<p class="muted cd-note">' + esc([c.term_text ? c.term_text + ' 기준' : '', c.source === 'skdirect' ? '기본 조건' : cond(c)].filter(Boolean).join(' · ')) + '</p>' +
+          (specs ? '<table class="m-tbl"><tbody>' + specs + '</tbody></table>' : '') +
+          '<form class="lead-form ud-form" data-kind="quote" aria-label="이 차 견적 요청" novalidate>' +
+            '<p class="k">이 차로 견적 받기</p>' +
+            '<input type="hidden" name="customer_type" value="개인">' +
+            '<div class="row2"><label class="fld">이름<input name="name" type="text" autocomplete="name" placeholder="홍길동" maxlength="20" required></label>' +
+            '<label class="fld">연락처<input name="phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="010-0000-0000" maxlength="13" required></label></div>' +
+            '<label class="fld">문의 내용 (선택)<textarea name="memo" rows="2" maxlength="150" placeholder="궁금한 점을 적어주세요"></textarea></label>' +
+            '<label class="hp" aria-hidden="true">회사<input name="company" tabindex="-1" autocomplete="off"></label>' +
+            '<label class="agree"><input type="checkbox" name="agree" value="1" required><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label>' +
+            '<button class="btn btn-pt" type="submit">이 조건으로 견적 받기</button><p class="form-msg" role="status"></p>' +
+          '</form>' +
+        '</div>';
+      var pick = {};
+      var condBox = $('.cd-conds', box);
+      if (condBox) condBox.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-g]'); if (!b) return;
+        var g = b.getAttribute('data-g'), on = b.getAttribute('aria-pressed') !== 'true';
+        $$('[data-g="' + g + '"]', condBox).forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) pick[g] = info.conditions[g].name.replace(/\s*조건$/, '') + ': ' + b.textContent; else delete pick[g];
+      });
+      var f = $('.ud-form', box);
+      f._prepare = function (p) {
+        p.car_id = live ? c.id : ''; p.car_name = fullName(c);
+        var want = Object.keys(pick).map(function (k) { return pick[k]; }).join(', ');
+        if (want) p.memo = ('[희망 조건] ' + want + (p.memo ? ' / ' + p.memo : '')).slice(0, 200);
+        return p;
+      };
+      bindForm(f);
+    }).catch(function () { box.innerHTML = '<p class="empty">차량 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>'; });
+  }
+
   /* ---------- 셀프 견적 ---------- */
   var sq = { car: null, pick: {} };
   function sqRows(c) {
@@ -789,6 +855,7 @@
     }).catch(function () {});
     if (PAGE === 'used') return setupUsedList();
     if (PAGE === 'used-car') return setupUsedDetail();
+    if (PAGE === 'car') return setupCarDetail();
     if (!$('#carGrid') && !$('[data-car-select]') && PAGE !== 'self' && !$('#banner')) return;
     if (!live) { show(SAMPLE_CARS); return; }
     sb('cars?select=*&visible=eq.true&order=sort.asc,created_at.desc').then(show).catch(function () {

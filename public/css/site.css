@@ -321,6 +321,15 @@ input, select, textarea, button { font-family: inherit; }
 .modal { border: 0; padding: 0; width: min(960px, calc(100% - 32px)); max-height: calc(100% - 48px); background: var(--card); color: var(--tx); border-radius: var(--r); box-shadow: var(--shadow); }
 .modal::backdrop { background: rgba(5,8,20,.6); backdrop-filter: blur(3px); }
 .modal[open] { animation: up .4s cubic-bezier(.2,.7,.2,1); }
+.done-dlg { width: min(400px, calc(100% - 32px)); text-align: center; }
+.done-in { padding: 36px 28px 28px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.done-ic { width: 64px; height: 64px; border-radius: 50%; background: var(--soft); display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+.done-ic svg { width: 34px; height: 34px; fill: none; stroke: var(--pt); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.done-in h2 { margin: 0; font-size: 22px; letter-spacing: -.6px; }
+.done-in p { margin: 0; color: var(--mu); line-height: 1.6; }
+.done-in p b { color: var(--tx); }
+.done-tel { font-weight: 800; color: var(--pt) !important; }
+.done-in .btn { width: 100%; margin-top: 14px; }
 .m-in { display: flex; flex-wrap: wrap; }
 .m-ph { flex: 1 1 420px; background: var(--photo); position: relative; min-height: 260px; display: flex; align-items: center; padding: 24px; }
 .m-ph img, .m-ph svg { width: 100%; }

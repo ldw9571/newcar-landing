@@ -329,6 +329,27 @@
     return c ? fullName(c) : '상담 후 결정';
   }
 
+  /* 신청 접수 완료 창 */
+  function showDone(demo) {
+    var open = $('#carModal'); if (open && open.open) open.close();
+    var d = $('#doneDlg');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'doneDlg'; d.className = 'modal done-dlg'; d.setAttribute('aria-labelledby', 'doneTitle');
+      d.innerHTML = '<div class="done-in"><span class="done-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
+        '<h2 id="doneTitle">신청이 접수됐어요</h2><p>담당자가 확인하고 <b>곧 연락드릴게요.</b><br>보통 영업시간 안에 바로 연락드려요.</p>' +
+        '<p class="done-tel" data-done-tel></p><p class="done-demo muted" hidden>미리보기 모드라 실제로 저장되지는 않았어요.</p>' +
+        '<button class="btn btn-pt" type="button" data-done-ok>확인</button></div>';
+      document.body.appendChild(d);
+      $('[data-done-ok]', d).addEventListener('click', function () { d.close(); });
+      d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    }
+    var tel = $('[data-done-tel]', d), ph = (cfg.phone && cfg.phone !== '0000-0000') ? cfg.phone : '';
+    tel.textContent = ph ? '급하시면 ' + ph + '로 전화 주세요' : ''; tel.hidden = !ph;
+    $('.done-demo', d).hidden = !demo;
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+    $('[data-done-ok]', d).focus();
+  }
+
   function bindForm(form) {
     var msg = $('.form-msg', form);
     var phone = $('input[name="phone"]', form);
@@ -362,6 +383,7 @@
       }).then(function (out) {
         if (out && out.ok) {
           form.reset(); resetSeg(form); if (form._done) form._done();
+          showDone(out.demo);
           msg.textContent = '✓ 신청이 접수되었습니다. 담당자가 확인 후 바로 연락드리겠습니다.' + (out.demo ? ' (미리보기 모드: 실제로 저장되지 않음)' : '');
           msg.className = 'form-msg ok';
         } else {

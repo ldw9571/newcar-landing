@@ -826,7 +826,7 @@ async function loadTheme() {
   paintTheme();
   const f = $('#statsForm').elements;
   f.show_stats.checked = !!state.settings.show_stats;
-  f.stat_quotes.value = state.settings.stat_quotes ?? 0; f.stat_month.value = state.settings.stat_month ?? 0; f.stat_total.value = state.settings.stat_total ?? 0;
+  f.stat_quotes.value = state.settings.stat_quotes ?? 0; f.stat_total.value = state.settings.stat_total ?? 0;
   fillVideos();
   fillSide();
 }
@@ -839,7 +839,7 @@ $('#themeSave').addEventListener('click', async () => {
 $('#statsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target.elements; const n = (k) => Math.max(0, Math.round(Number(f[k].value) || 0));
-  const patch = { show_stats: f.show_stats.checked, stat_quotes: n('stat_quotes'), stat_month: n('stat_month'), stat_total: n('stat_total') };
+  const patch = { show_stats: f.show_stats.checked, stat_quotes: n('stat_quotes'), stat_total: n('stat_total') };
   try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast(patch.show_stats ? '저장했습니다. 홈페이지 맨 위에 보여요' : '저장했습니다 (홈페이지에는 숨김)'); }
   catch (err) { toast('저장 실패: ' + err.message + dbHint(err)); }
 });

@@ -46,6 +46,7 @@
 [data-theme="skw"] .side .pts li::before { background-color: rgba(255,255,255,.25); }
 [data-theme="skw"] .stats { border-bottom: 3px solid; border-image: linear-gradient(90deg,#EA002C,#F47725) 1; }
 [data-theme="skw"] .banner, [data-theme="skw"] .apply { border: 1px solid #F3E6E1; }
+[data-theme="skw"] .card .stock { background: var(--pt2); }
 
 /* SK 윙 — 배너 빨강→주황, 오른쪽 카드 흰색 */
 [data-theme="skg"] {
@@ -121,13 +122,14 @@ input, select, textarea, button { font-family: inherit; }
 .hdr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 40px; padding-top: 22px; padding-bottom: 22px; }
 .logo { display: flex; align-items: center; gap: 10px; }
 .logo .lg-partner { font-size: 22px; font-weight: 900; letter-spacing: -.8px; line-height: 1.1; white-space: nowrap; }
+.logo .lg-ci { height: 40px; width: auto; display: block; }
 .logo .lg-x { font-size: 18px; font-weight: 400; color: var(--mu); }
 .logo b { font-size: 22px; font-weight: 900; letter-spacing: -.8px; line-height: 1.1; color: var(--pt); white-space: nowrap; }
 .logo small { display: block; font-size: 11px; letter-spacing: -.2px; color: var(--mu); font-weight: 700; white-space: nowrap; }
 .dealer { display: inline-flex; align-items: center; gap: 6px; margin: 0 8px 10px 0; padding: 6px 12px 6px 8px; border-radius: 99px; font-size: 13px; font-weight: 800; background: var(--bnglass); color: var(--bntx); border: 1px solid var(--bnline); }
 .dealer i { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; font-style: normal; font-size: 11px; background: var(--pt); color: #fff; }
 .apply-txt .k .dealer { margin: 0 6px 0 0; font-size: 12px; vertical-align: middle; }
-@media (max-width: 600px) { .logo .lg-partner, .logo b { font-size: 18px; } .logo .lg-x { font-size: 14px; } .logo small { font-size: 10px; } }
+@media (max-width: 600px) { .logo .lg-ci { height: 32px; } .logo .lg-partner, .logo b { font-size: 18px; } .logo .lg-x { font-size: 14px; } .logo small { font-size: 10px; } }
 .search { flex: 1 1 380px; display: flex; height: 54px; border: 2px solid var(--pt); border-radius: 27px; overflow: hidden; background: var(--card); }
 .search input { flex: 1; min-width: 0; border: 0; padding: 0 24px; font-size: 15px; outline: none; background: transparent; color: var(--tx); }
 .search button { width: 86px; border: 0; background: var(--pt); color: var(--ptx); cursor: pointer; display: flex; align-items: center; justify-content: center; }

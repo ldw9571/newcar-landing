@@ -118,9 +118,9 @@
       setupVideos({ list: row.video_main_list, live: row.video_main_id, liveTitle: row.video_main_title, shorts: row.video_shorts_id, shortsTitle: row.video_shorts_title });
     }
     if (row.show_stats && $('#stats')) {
-      $('[data-stat="quotes"]').textContent = won(row.stat_quotes);
-      $('[data-stat="month"]').textContent = won(row.stat_month);
-      $('[data-stat="total"]').textContent = won(row.stat_total);
+      // 시작 숫자 + 실제 홈페이지 상담·출고 건수
+      $('[data-stat="quotes"]').textContent = won((row.stat_quotes || 0) + (row.live_quotes || 0));
+      $('[data-stat="total"]').textContent = won((row.stat_total || 0) + (row.live_delivered || 0));
       $('#stats').hidden = false;
     }
   }
@@ -155,7 +155,7 @@
   function fillStatic() {
     $$('[data-brand]').forEach(function (el) { if (cfg.brand) el.textContent = cfg.brand; });
     $$('[data-brand-sub]').forEach(function (el) { el.textContent = cfg.brandSub || ''; el.hidden = !cfg.brandSub; });
-    $$('[data-brand-partner]').forEach(function (el) { el.textContent = cfg.brandPartner || ''; el.hidden = !cfg.brandPartner; if (el.nextElementSibling) el.nextElementSibling.hidden = !cfg.brandPartner; });
+    $$('[data-brand-partner]').forEach(function (el) { if (el.tagName !== 'IMG') el.textContent = cfg.brandPartner || ''; el.hidden = !cfg.brandPartner; if (el.nextElementSibling) el.nextElementSibling.hidden = !cfg.brandPartner; });
     $$('[data-dealer]').forEach(function (el) { el.textContent = cfg.dealerBadge || ''; el.closest('.dealer').hidden = !cfg.dealerBadge; });
     $$('[data-operator]').forEach(function (el) { el.textContent = cfg.dealerBadge ? cfg.dealerBadge + ' ' + (cfg.brand || '') + '가 운영하는 사이트입니다.' : ''; });
     $$('[data-phone]').forEach(function (el) { if (cfg.phone) el.textContent = cfg.phone; });

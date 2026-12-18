@@ -238,3 +238,5 @@ table.mtab input.cost { width: 110px; height: 30px; text-align: right; padding: 
 .head > .btn { flex: none; }
 .team-dlg{width:min(720px,94vw);max-height:90vh;overflow:auto}
 .asg-send{margin-top:6px;display:block}
+.asg-filter{font-weight:700;border-color:#1F6FEB}
+.lead-count{margin-left:auto;font-size:14px}

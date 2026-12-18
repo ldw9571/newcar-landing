@@ -554,6 +554,15 @@ function renderLeads() {
     && (!af || (af === '_none' ? !l.assignee_id && !l.assignee : l.assignee_id === af)));
   const names = new Set(state.leads.map((l) => l.assignee).filter(Boolean)); if (state.myName) names.add(state.myName);
   $('#assigneeList').innerHTML = [...names].map((n) => `<option value="${esc(n)}">`).join('');
+  // 담당자 고르기: 기간·진행 상태 기준으로 사람별 건수 표시
+  const fsel = $('#leadAsgFilter');
+  if (!fsel.hidden && state.staff) {
+    const base = state.leads.filter((l) => l.created_at >= since && (!state.statusFilter || (l.status || 'new') === state.statusFilter));
+    const cnt = (id) => base.filter((l) => (id === '_none' ? !l.assignee_id && !l.assignee : l.assignee_id === id)).length;
+    fsel.innerHTML = `<option value="">담당자 전체 (${base.length})</option><option value="_none">미배정 (${cnt('_none')})</option>` + state.staff.map((p) => `<option value="${esc(p.user_id)}">${esc(p.name)} (${cnt(p.user_id)})</option>`).join('');
+    fsel.value = af;
+  }
+  $('#leadCount').textContent = `${list.length}건`;
   $('#leadRows').innerHTML = list.length ? list.map((l) => {
     const [lab, cls] = SMS_LABEL[l.sms_status] || [l.sms_status, 'p-gray'];
     const [kn, kc] = KIND[l.kind || 'quote'] || KIND.quote;

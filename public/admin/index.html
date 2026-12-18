@@ -369,8 +369,13 @@
       <div class="head"><div><h1>관리자 계정</h1><p>판매관리자마다 쓸 수 있는 메뉴를 골라 주세요. 기본은 <b>차량 관리</b>와 <b>상담 목록</b>이에요. <b>상담 목록</b>만 있으면 본인에게 배정된 상담만 보이고, <b>전체 상담·배정</b>이 있으면 모든 상담을 보고 판매자에게 배정할 수 있어요. <b>관리자 계정</b>·<b>분석</b>은 개발자만 쓸 수 있습니다.</p></div><button class="btn btn-accent" type="button" id="teamAdd">＋ 관리자 추가</button></div>
       <div class="panel tbl-wrap"><table><thead><tr><th>계정</th><th>등급</th><th>쓸 수 있는 메뉴</th><th>상담 배정</th><th></th></tr></thead><tbody id="teamRows"></tbody></table>
         <div class="team-bar"><span class="muted" id="teamDirty" role="status"></span><button class="btn btn-primary" type="button" id="teamSaveAll" disabled>전체 저장</button></div></div>
-      <form id="teamForm" class="panel pad hidden" style="margin-top:18px;display:flex;flex-direction:column;gap:12px;max-width:760px" autocomplete="off">
-        <p style="margin:0;font-weight:700">관리자 추가</p>
+      
+    </section>
+  </main>
+</div>
+<dialog id="teamDlg" class="pw-dlg team-dlg" aria-labelledby="teamDlgTitle">
+  <form id="teamForm" method="dialog" style="display:flex;flex-direction:column;gap:12px" autocomplete="off">
+        <h2 id="teamDlgTitle" style="margin:0;font-size:18px">관리자 추가</h2>
         <div class="grid2">
           <label class="fld">아이디 * <small>영문·숫자 (로그인할 때 씀)</small><input name="email" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="hojung"></label>
           <label class="fld">이름 <small>누구인지</small><input name="memo" maxlength="30" placeholder="호정"></label>
@@ -382,9 +387,7 @@
         <div class="fld">쓸 수 있는 메뉴<div class="perms" id="newPerms"></div></div>
         <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" type="button" id="teamCancel">취소</button><button class="btn btn-primary" type="submit">추가하기</button></div>
       </form>
-    </section>
-  </main>
-</div>
+</dialog>
 <dialog id="docDlg" class="pw-dlg doc-dlg" aria-labelledby="docTitle"><h2 id="docTitle" style="margin:0 0 10px;font-size:18px">견적서 사진</h2><div id="docBody" class="doc-body"></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" type="button" id="docClose">닫기</button></div></dialog>
 <dialog id="pwDlg" class="pw-dlg" aria-labelledby="pwTitle">
   <form id="pwForm" method="dialog">

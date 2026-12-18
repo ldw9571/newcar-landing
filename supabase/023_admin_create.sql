@@ -34,3 +34,22 @@ begin
 end $$;
 revoke all on function public.admin_create_user(text, text, text, text, text[]) from public, anon;
 grant execute on function public.admin_create_user(text, text, text, text, text[]) to authenticated;
+
+-- 상담 목록 [문자 보내기]: 배정한 판매자 휴대폰으로 상담 내용을 문자로 보냄 (전체 상담·배정 권한)
+create or replace function public.lead_send_assign(p_lead uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare l public.leads; ph text; who text; body text;
+begin
+  if not (public.is_dev() or public.has_perm('leads_all')) then raise exception '상담 배정 권한이 있어야 보낼 수 있어요'; end if;
+  select * into l from public.leads where id = p_lead;
+  if l.id is null then raise exception '상담을 찾지 못했어요'; end if;
+  if l.assignee_id is null then raise exception '먼저 담당자를 정해 주세요'; end if;
+  select regexp_replace(phone, '[^0-9]', '', 'g'), public.staff_name(user_id) into ph, who from public.admins where user_id = l.assignee_id;
+  if ph is null or ph !~ '^0[0-9]{8,10}$' then raise exception '%님의 휴대폰 번호가 없어요. 관리자 계정에서 넣어 주세요', coalesce(who, '담당자'); end if;
+  body := '[배정] ' || l.name || ' ' || regexp_replace(l.phone, '^(\d{3})(\d{3,4})(\d{4})$', '\1-\2-\3') || ' ' || coalesce(nullif(l.car_name, '상담 후 결정'), '차종 미정')
+          || coalesce(' / ' || nullif(left(l.memo, 40), ''), '');
+  insert into public.sms_outbox (lead_id, kind, recipients, body) values (null, 'alert', array[ph], left(body, 90));
+  return who;
+end $$;
+revoke all on function public.lead_send_assign(uuid) from public, anon;
+grant execute on function public.lead_send_assign(uuid) to authenticated;

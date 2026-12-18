@@ -33,6 +33,7 @@ if (live) {
     async me(uid) { const r = must(await sb.from('admins').select('*').eq('user_id', uid).maybeSingle()); return r ? { role: r.role || 'dev', perms: r.perms || ['cars', 'leads'], memo: r.memo || '' } : null; },
     async team() { return must(await sb.from('admins').select('*').order('created_at')); },
     async assign(email, role, memo, perms) { must(await sb.rpc('admin_assign', { p_email: email, p_role: role, p_memo: memo || null, p_perms: perms })); },
+    async createAdmin(email, pw, role, memo, perms) { return must(await sb.rpc('admin_create_user', { p_email: email, p_password: pw || null, p_role: role, p_memo: memo || null, p_perms: perms })); },
     async setPerms(uid, perms) { must(await sb.rpc('admin_set_perms', { p_user: uid, p_perms: perms })); },
     async unassign(uid) { must(await sb.rpc('admin_remove', { p_user: uid })); },
     async staff() { const r = await sb.rpc('staff_list'); return r.error ? null : r.data; },
@@ -117,6 +118,7 @@ if (live) {
     async team() { return mem.team; },
     async staff() { return mem.team.map((a, i) => ({ user_id: a.user_id, name: a.memo || showId(a.email), assign_on: !!a.assign_on, assign_order: a.assign_order ?? 100, has_phone: !!a.phone })); },
     async setStaff(uid, phone, on, order) { Object.assign(mem.team.find((a) => a.user_id === uid), { phone, assign_on: on, assign_order: order }); },
+    async createAdmin(email, pw, role, memo, perms) { const t = mem.team.find((x) => x.email === email); if (t) { Object.assign(t, { role, perms, memo: memo || t.memo }); return 'existing'; } mem.team.push({ user_id: crypto.randomUUID(), email, role, memo, perms, created_at: new Date().toISOString() }); return 'created'; },
     async assign(email, role, memo, perms) { const t = mem.team.find((x) => x.email === email); if (t) Object.assign(t, { role, perms, memo: memo || t.memo }); else mem.team.push({ user_id: crypto.randomUUID(), email, role, memo, perms, created_at: new Date().toISOString() }); },
     async setPerms(uid, perms) { Object.assign(mem.team.find((x) => x.user_id === uid), { perms }); },
     async unassign(uid) { mem.team = mem.team.filter((x) => x.user_id !== uid); },
@@ -976,6 +978,7 @@ const teamForm = $('#teamForm');
 const permBoxes = (perms, dis) => Object.entries(PERM_NAME).map(([k, n]) => `<label class="pchk"><input type="checkbox" value="${k}" ${perms.includes(k) ? 'checked' : ''} ${dis ? 'disabled' : ''}>${n}</label>`).join('');
 async function loadTeam() {
   const rows = await api.team();
+  state.teamRows = rows;
   $('#teamRows').innerHTML = rows.map((a) => {
     const dev = (a.role || 'dev') === 'dev';
     return `<tr data-uid="${esc(a.user_id)}">
@@ -985,23 +988,42 @@ async function loadTeam() {
     <td class="staff-cell"><label class="chk"><input type="checkbox" data-st-on ${a.assign_on ? 'checked' : ''}>배정 대상</label>
       <input data-st-phone inputmode="tel" maxlength="13" placeholder="휴대폰 (배정 문자)" value="${esc(fmtPhone(a.phone || ''))}">
       <label class="st-ord">순서 <input data-st-order type="number" min="1" max="999" value="${esc(a.assign_order ?? 100)}"></label></td>
-    <td>${dev ? '<button class="btn btn-sm" type="button" data-perms-save>저장</button>' : `<div style="display:flex;gap:6px"><button class="btn btn-sm" type="button" data-perms-save>저장</button><button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(showId(a.email))}">해제</button></div>`}</td></tr>`;
+    <td>${dev ? '' : `<button class="btn btn-sm btn-danger" type="button" data-unassign="${esc(a.user_id)}" data-email="${esc(showId(a.email))}">해제</button>`}</td></tr>`;
   }).join('') || '<tr><td colspan="5" class="muted">등록된 관리자가 없어요</td></tr>';
+  markTeam();
 }
-$('#teamRows').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-perms-save]'); if (!b) return;
-  const tr = b.closest('tr'); const perms = $$('.perms input:checked', tr).map((i) => i.value);
-  const phone = $('[data-st-phone]', tr).value.replace(/[^0-9]/g, ''), on = $('[data-st-on]', tr).checked, order = Math.max(1, Math.round(Number($('[data-st-order]', tr).value) || 100));
-  if (phone && !/^0\d{8,10}$/.test(phone)) return toast('휴대폰 번호를 확인해 주세요');
-  if (on && !phone) toast('휴대폰이 없으면 배정은 되지만 배정 문자는 안 가요');
-  try {
-    if ($('.perms input', tr)) await api.setPerms(tr.dataset.uid, perms);
-    try { await api.setStaff(tr.dataset.uid, phone, on, order); }
-    catch (err) { if (/function|schema cache/i.test(err.message)) throw new Error('상담 배정은 Supabase에서 supabase/018_assign.sql을 먼저 실행해 주세요'); throw err; }
-    toast('저장했습니다. 권한은 그 계정이 다시 로그인하면 적용돼요'); await loadTeam();
+// 여러 명을 고친 뒤 [전체 저장] 한 번으로 저장
+function markTeam() {
+  const n = $$('#teamRows tr.dirty').length;
+  $('#teamDirty').textContent = n ? `${n}명 바뀜 · 아직 저장 안 됨` : '바뀐 내용이 없어요';
+  $('#teamSaveAll').disabled = !n;
+}
+$('#teamRows').addEventListener('input', (e) => { const tr = e.target.closest('tr[data-uid]'); if (tr) { tr.classList.add('dirty'); markTeam(); } });
+$('#teamRows').addEventListener('change', (e) => { const tr = e.target.closest('tr[data-uid]'); if (tr) { tr.classList.add('dirty'); markTeam(); } });
+$('#teamSaveAll').addEventListener('click', async () => {
+  const trs = $$('#teamRows tr.dirty');
+  for (const tr of trs) {
+    const phone = $('[data-st-phone]', tr).value.replace(/[^0-9]/g, '');
+    if (phone && !/^0\d{8,10}$/.test(phone)) { $('[data-st-phone]', tr).focus(); return toast('휴대폰 번호를 확인해 주세요'); }
   }
-  catch (err) { toast('저장 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/007_permissions.sql을 먼저 실행해 주세요' : '')); }
+  const btn = $('#teamSaveAll'); btn.disabled = true; btn.textContent = '저장 중…';
+  let ok = 0, noPhone = 0;
+  try {
+    for (const tr of trs) {
+      const perms = $$('.perms input:checked', tr).map((i) => i.value);
+      const phone = $('[data-st-phone]', tr).value.replace(/[^0-9]/g, ''), on = $('[data-st-on]', tr).checked, order = Math.max(1, Math.round(Number($('[data-st-order]', tr).value) || 100));
+      if (on && !phone) noPhone++;
+      if ($('.perms input', tr)) await api.setPerms(tr.dataset.uid, perms);
+      try { await api.setStaff(tr.dataset.uid, phone, on, order); }
+      catch (err) { if (/function|schema cache/i.test(err.message)) throw new Error('상담 배정은 Supabase에서 supabase/018_assign.sql을 먼저 실행해 주세요'); throw err; }
+      tr.classList.remove('dirty'); ok++;
+    }
+    toast(`${ok}명 저장했어요. 권한은 각자 다시 로그인하면 적용돼요` + (noPhone ? ` (휴대폰 없는 ${noPhone}명은 배정 문자가 안 가요)` : ''));
+    await loadTeam();
+  } catch (err) { toast(`${ok}명 저장 후 실패: ` + err.message); markTeam(); }
+  finally { btn.textContent = '전체 저장'; }
 });
+
 $('#newPerms').innerHTML = permBoxes(['cars', 'leads']);
 teamForm.elements.role.addEventListener('change', (e) => { $$('#newPerms input').forEach((i) => { i.disabled = e.target.value === 'dev'; }); });
 $('#teamRows').addEventListener('click', async (e) => {
@@ -1009,13 +1031,25 @@ $('#teamRows').addEventListener('click', async (e) => {
   if (!confirm(`${b.dataset.email || '이 계정'}의 관리자 권한을 해제할까요? (계정 자체는 Supabase에 남아요)`)) return;
   try { await api.unassign(b.dataset.unassign); toast('해제했습니다'); await loadTeam(); } catch (err) { toast('해제 실패: ' + err.message); }
 });
+$('#teamAdd').addEventListener('click', () => { teamForm.classList.remove('hidden'); teamForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); teamForm.elements.email.focus(); });
+$('#teamCancel').addEventListener('click', () => { teamForm.reset(); $('#newPerms').innerHTML = permBoxes(['cars', 'leads']); teamForm.classList.add('hidden'); });
 teamForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = teamForm.elements;
+  const id = f.email.value.trim();
+  if (!/^[A-Za-z0-9._-]+(@[A-Za-z0-9.-]+)?$/.test(id)) return toast('아이디는 영문·숫자로 넣어 주세요');
+  const exists = state.teamRows?.some((a) => showId(a.email) === id.toLowerCase() || a.email === id.toLowerCase());
+  if (!exists) {
+    if (f.pw.value !== f.pw2.value) return toast('두 비밀번호가 달라요');
+    if (f.pw.value.length < 8 || !/[A-Za-z]/.test(f.pw.value) || !/[0-9]/.test(f.pw.value)) return toast('비밀번호는 8자 이상, 영문과 숫자를 섞어 주세요');
+  }
+  const btn = $('button[type="submit"]', teamForm); btn.disabled = true;
   try {
-    await api.assign(toLogin(f.email.value), f.role.value, f.memo.value.trim(), $$('#newPerms input:checked').map((i) => i.value));
-    toast(`${f.email.value.trim()} 계정을 ${ROLE_NAME[f.role.value]}로 지정했습니다`); teamForm.reset(); $('#newPerms').innerHTML = permBoxes(['cars', 'leads']); await loadTeam();
-  } catch (err) { toast('지정 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/006, 007 SQL을 먼저 실행해 주세요' : '')); }
+    const r = await api.createAdmin(toLogin(id), f.pw.value, f.role.value, f.memo.value.trim(), $$('#newPerms input:checked').map((i) => i.value));
+    toast(r === 'existing' ? `${id}: 이미 있는 계정이라 권한·이름만 맞췄어요 (비밀번호는 그대로)` : `${id} 계정을 만들었어요. 이 아이디와 비밀번호로 /admin에 로그인하면 돼요`);
+    teamForm.reset(); $('#newPerms').innerHTML = permBoxes(['cars', 'leads']); teamForm.classList.add('hidden'); await loadTeam();
+  } catch (err) { toast('추가 실패: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/023_admin_create.sql을 먼저 실행해 주세요' : '')); }
+  finally { btn.disabled = false; }
 });
 
 boot().catch((e) => { document.body.insertAdjacentHTML('afterbegin', `<p class="demo">관리자 화면을 여는 중 오류: ${esc(e.message)}</p>`); });

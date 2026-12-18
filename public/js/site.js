@@ -120,6 +120,7 @@
     if (row.show_stats && $('#stats')) {
       // 시작 숫자 + 실제 홈페이지 상담·출고 건수
       $('[data-stat="quotes"]').textContent = won((row.stat_quotes || 0) + (row.live_quotes || 0));
+      $('[data-stat="month"]').textContent = won((row.stat_month || 0) + (row.live_month || 0));
       $('[data-stat="total"]').textContent = won((row.stat_total || 0) + (row.live_delivered || 0));
       $('#stats').hidden = false;
     }

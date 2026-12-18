@@ -42,12 +42,10 @@
   --price:linear-gradient(90deg,#EA002C,#F47725); --side:linear-gradient(150deg,#EA002C 0%,#F23A1D 55%,#F47725 100%); --sidetx:#fff; --sidetx2:#fff; --sidebtn:#fff; --side1:#EA002C;
   --logo:#EA002C; --photo:linear-gradient(180deg,#F6F4F3,#FBFAFA); --live:#fff; --r:16px; --rs:999px; --shadow:0 18px 40px rgba(17,17,17,.08);
 }
-[data-theme="skw"] .banner { border: 1px solid #F3E6E1; }
 [data-theme="skw"] .side .live { color: #EA002C; }
 [data-theme="skw"] .side .pts li::before { background-color: rgba(255,255,255,.25); }
 [data-theme="skw"] .stats { border-bottom: 3px solid; border-image: linear-gradient(90deg,#EA002C,#F47725) 1; }
-[data-theme="skw"] .apply { background: linear-gradient(120deg,#EA002C,#F47725) !important; }
-[data-theme="skw"] .apply .btn-pt { background:#fff; color:#EA002C; }
+[data-theme="skw"] .banner, [data-theme="skw"] .apply { border: 1px solid #F3E6E1; }
 
 /* SK 윙 — 배너 빨강→주황, 오른쪽 카드 흰색 */
 [data-theme="skg"] {

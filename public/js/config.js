@@ -11,6 +11,8 @@ window.SITE_CONFIG = {
   dealerBadge: 'SK렌터카 정식 대리점', // 배너·견적 신청에 작게 강조
   brandSub: 'SK렌터카 정식 대리점',
   phone: '0000-0000',
+  privacyName: '조호정',            // 개인정보 보호책임자 (관리자 > 사이트 정보에 넣으면 그 값이 우선)
+  privacyEmail: 'rentjcar@naver.com',
   company: {
     name: '',
     ceo: '',

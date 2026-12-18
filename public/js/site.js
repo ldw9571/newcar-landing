@@ -148,7 +148,7 @@
   /* 개인정보처리방침: 상호·보호책임자를 사이트 정보에서 채움 */
   function fillPrivacy(row) {
     $$('[data-pv]').forEach(function (el) {
-      var v = { company: row.company_name || row.brand, name: row.privacy_name, phone: row.privacy_phone || row.phone, email: row.privacy_email }[el.getAttribute('data-pv')];
+      var v = { company: row.company_name || row.brand, name: row.privacy_name || cfg.privacyName, phone: row.privacy_phone || row.phone, email: row.privacy_email || cfg.privacyEmail }[el.getAttribute('data-pv')];
       if (v) el.textContent = v;
     });
   }
@@ -336,16 +336,12 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'doneDlg'; d.className = 'modal done-dlg'; d.setAttribute('aria-labelledby', 'doneTitle');
       d.innerHTML = '<div class="done-in"><span class="done-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
-        '<h2 id="doneTitle">신청이 접수됐어요</h2><p>담당자가 확인하고 <b>곧 연락드릴게요.</b><br>보통 영업시간 안에 바로 연락드려요.</p>' +
-        '<p class="done-tel" data-done-tel></p><p class="done-demo muted" hidden>미리보기 모드라 실제로 저장되지는 않았어요.</p>' +
+        '<h2 id="doneTitle">신청이 접수됐어요</h2><p>담당자가 확인하고<br><b>30분 안에 바로 연락드릴게요.</b></p>' +
         '<button class="btn btn-pt" type="button" data-done-ok>확인</button></div>';
       document.body.appendChild(d);
       $('[data-done-ok]', d).addEventListener('click', function () { d.close(); });
       d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     }
-    var tel = $('[data-done-tel]', d), ph = (cfg.phone && cfg.phone !== '0000-0000') ? cfg.phone : '';
-    tel.textContent = ph ? '급하시면 ' + ph + '로 전화 주세요' : ''; tel.hidden = !ph;
-    $('.done-demo', d).hidden = !demo;
     if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
     $('[data-done-ok]', d).focus();
   }

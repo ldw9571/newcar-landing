@@ -156,6 +156,9 @@ test('nc_sync: SK 빠른배송 목록 → 즉시출고 추가·갱신·숨김', 
   assert.equal(up.find((r) => r.name === '그랜저').category, '국산');
   assert.equal(ncRow({ prod_id: 'MP1', model: 'x', monthly: 5 }), null);
   assert.equal(ncRow({ ...it('MP0000000010', '모닝'), image: 'https://evil.com/a.png' }).image_url, null);
+  assert.ok(ncRow({ ...it('MP0000000011', '셀토스'), image: 'https://file.carisyou.com/upload/a.png' }).image_url);
+  assert.ok(ncRow({ ...it('MP0000000012', '셀토스'), image: 'https://image.skrentok.com/rentok/a.png' }).image_url);
+  assert.equal(ncRow({ ...it('MP0000000013', '셀토스'), image: 'https://carisyou.com.evil.io/a.png' }).image_url, null);
   const empty = await handleUsedSync({ action: 'nc_sync', items: [] }, T, deps);
   assert.equal(empty.body.skipped, true);
 });

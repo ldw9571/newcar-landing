@@ -36,6 +36,8 @@ export function carRow(c) {
 // SK렌터카 다이렉트 빠른배송 신차 → 우리 신차 표(cars)의 즉시출고 차량
 const DOMESTIC = /^(현대|기아|제네시스|르노|르노코리아|KGM|쌍용|쉐보레|한국GM)/;
 const SEDAN = /(그랜저|쏘나타|아반떼|K3|K5|K8|K9|G70|G80|G90|모델 ?3|모델3|MODEL ?3|5시리즈|3시리즈|E-클래스|C-클래스|필랑트|SM6)/i;
+// SK 차량 사진이 올라가 있는 곳 (SK 다이렉트 목록에 실제로 쓰이는 주소들)
+const SK_IMG = /^https:\/\/([a-z0-9-]+\.)*(skdirect\.co\.kr|carisyou\.com|skrentok\.com)\//i;
 export function ncRow(x) {
   const prod = clean(x?.prod_id, 30);
   if (!/^[A-Z0-9]{6,30}$/.test(prod)) return null;
@@ -51,7 +53,7 @@ export function ncRow(x) {
     category: /전기/.test(fuel) ? '전기' : DOMESTIC.test(maker) ? '국산' : '수입',
     monthly_price: monthly, term_text: `${term}개월`, deposit_text: '보증금 상담', mileage_text: '주행거리 상담',
     badge: '즉시출고', body_type: SEDAN.test(name) ? 'sedan' : 'suv',
-    image_url: /^https:\/\/[a-z0-9.-]+\.skdirect\.co\.kr\//i.test(img) ? img.slice(0, 300) : null,
+    image_url: SK_IMG.test(img) ? img.slice(0, 300) : null,
     sort: 500, instant: true, stock: Math.max(0, Math.min(999, int(x.stock) || 0)), visible: true
   };
 }

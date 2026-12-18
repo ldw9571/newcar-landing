@@ -33,11 +33,31 @@ export function carRow(c) {
   };
 }
 
-// SK렌터카 다이렉트 빠른배송 신차 → 우리 신차 표(cars)의 즉시출고 차량
+// SK렌터카 다이렉트 신차 장기렌트 → 우리 신차 표(cars). 빠른배송(fast) 차는 즉시출고에도 나옴
 const DOMESTIC = /^(현대|기아|제네시스|르노|르노코리아|KGM|쌍용|쉐보레|한국GM)/;
 const SEDAN = /(그랜저|쏘나타|아반떼|K3|K5|K8|K9|G70|G80|G90|모델 ?3|모델3|MODEL ?3|5시리즈|3시리즈|E-클래스|C-클래스|필랑트|SM6)/i;
 // SK 차량 사진이 올라가 있는 곳 (SK 다이렉트 목록에 실제로 쓰이는 주소들)
 const SK_IMG = /^https:\/\/([a-z0-9-]+\.)*(skdirect\.co\.kr|carisyou\.com|skrentok\.com)\//i;
+const skImg = (u) => (typeof u === 'string' && SK_IMG.test(u) ? u.slice(0, 300) : null);
+
+// 상세 페이지용 정보 (사양·사진 후보·계약 조건 선택지)
+export function skInfo(i, prod) {
+  i = i && typeof i === 'object' ? i : {};
+  const list = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
+  const out = {
+    grade: clean(i.grade, 60), fuel: clean(i.fuel, 20), year: clean(i.year, 8), color: clean(i.color, 30), drive: clean(i.drive, 30),
+    seats: int(i.seats) || null, engine_cc: int(i.engine_cc) || null, factory_price: int(i.factory_price) || null,
+    tags: list(i.tags, 4).map((t) => clean(t, 20)).filter(Boolean),
+    images: [...new Set(list(i.images, 6).map(skImg).filter(Boolean))].slice(0, 4),
+    conditions: list(i.conditions, 12).map((c) => ({
+      name: clean(c?.name, 30),
+      options: list(c?.options, 10).map((o) => clean(o, 40)).filter(Boolean)
+    })).filter((c) => c.name && c.options.length),
+    sk_url: `https://www.skdirect.co.kr/nc-detail/${prod}`
+  };
+  return out;
+}
+
 export function ncRow(x) {
   const prod = clean(x?.prod_id, 30);
   if (!/^[A-Z0-9]{6,30}$/.test(prod)) return null;
@@ -45,16 +65,17 @@ export function ncRow(x) {
   const name = clean(x.model, 40);
   if (!name || !monthly || monthly < 10000) return null;
   const maker = clean(x.maker, 20), fuel = clean(x.fuel, 20);
-  const img = String(x.image || '');
   const term = int(x.term) || 48;
+  const fast = x.fast === undefined ? true : !!x.fast; // 예전 홈서버(빠른배송만 보냄)와도 맞게
   return {
-    sk_prod_id: prod, source: 'skdirect',
+    sk_prod_id: prod, source: 'skdirect', sk_model_id: clean(x.model_id, 30) || null, sk_fast: fast,
     brand: maker, name, trim: [clean(x.grade, 40), fuel].filter(Boolean).join(' · ').slice(0, 60),
     category: /전기/.test(fuel) ? '전기' : DOMESTIC.test(maker) ? '국산' : '수입',
     monthly_price: monthly, term_text: `${term}개월`, deposit_text: '보증금 상담', mileage_text: '주행거리 상담',
-    badge: '즉시출고', body_type: SEDAN.test(name) ? 'sedan' : 'suv',
-    image_url: SK_IMG.test(img) ? img.slice(0, 300) : null,
-    sort: 500, instant: true, stock: Math.max(0, Math.min(999, int(x.stock) || 0)), visible: true
+    badge: fast ? '즉시출고' : '', body_type: SEDAN.test(name) ? 'sedan' : 'suv',
+    image_url: skImg(x.image),
+    sk_info: skInfo(x.info, prod),
+    sort: 500, instant: fast, stock: fast ? Math.max(0, Math.min(999, int(x.stock) || 0)) : 0, visible: true
   };
 }
 
@@ -75,7 +96,7 @@ export function sellerRow(encarId, c) {
  *  show    {encar_id}                        숨김 풀기
  *  prune   {encar_id, keep:1}                판매완료 차 사진 정리 (앞 keep장만 남김)
  *  sellers {items:[{encar_id,seller_id,seller_name}]}  어느 판매자 계정 차인지 (관리자만 보임)
- *  nc_sync {items:[...]}                     SK 다이렉트 빠른배송 신차 전체 목록 → 즉시출고 (없어진 차는 숨김)
+ *  nc_sync {items:[...]}                     SK 다이렉트 신차 전체 목록 → 신차·즉시출고 (없어진 차는 숨김, 직접 올린 사진은 유지)
  *  list    {}                                사이트에 있는 엔카 차량 목록
  *  usage   {}                                보관함·DB 사용량 (바이트)
  */
@@ -101,12 +122,23 @@ export async function handleUsedSync(body, token, deps) {
     const before = await deps.db.listNc();
     const had = new Set(before.filter((c) => c.visible).map((c) => c.sk_prod_id));
     const known = new Set(before.map((c) => c.sk_prod_id));
-    await deps.db.upsertNc(seen.map((r) => ({ ...r, updated_at: now })));
+    const custom = new Set(before.filter((c) => c.image_custom).map((c) => c.sk_prod_id));
+    const stamp = (r) => ({ ...r, updated_at: now });
+    // 직접 올린 사진이 있는 차는 사진만 빼고 맞춤
+    const plain = seen.filter((r) => !custom.has(r.sk_prod_id)).map(stamp);
+    const mine = seen.filter((r) => custom.has(r.sk_prod_id)).map((r) => { const { image_url, ...rest } = r; return stamp(rest); });
+    if (plain.length) await deps.db.upsertNc(plain);
+    if (mine.length) await deps.db.upsertNc(mine);
     const ids = new Set(seen.map((r) => r.sk_prod_id));
     const gone = before.filter((c) => c.visible && !ids.has(c.sk_prod_id)).map((c) => c.sk_prod_id);
-    if (gone.length) await deps.db.hideNc(gone, now);
-    return { status: 200, body: { ok: true, added: seen.filter((r) => !known.has(r.sk_prod_id)).length,
-      shown: seen.filter((r) => known.has(r.sk_prod_id) && !had.has(r.sk_prod_id)).length, updated: seen.filter((r) => had.has(r.sk_prod_id)).length, hidden: gone.length } };
+    // 갑자기 절반 넘게 사라지면 SK 쪽 문제일 수 있어 내리지 않음
+    const partial = gone.length > 10 && gone.length > had.size / 2;
+    if (gone.length && !partial) await deps.db.hideNc(gone, now);
+    return { status: 200, body: { ok: true, total: seen.length, fast: seen.filter((r) => r.sk_fast).length,
+      added: seen.filter((r) => !known.has(r.sk_prod_id)).length,
+      shown: seen.filter((r) => known.has(r.sk_prod_id) && !had.has(r.sk_prod_id)).length,
+      updated: seen.filter((r) => had.has(r.sk_prod_id)).length, hidden: partial ? 0 : gone.length, held: partial ? gone.length : 0,
+      no_photo: seen.filter((r) => !r.image_url && !custom.has(r.sk_prod_id)).length } };
   }
 
   const encarId = String(body.encar_id ?? body.car?.encar_id ?? '');

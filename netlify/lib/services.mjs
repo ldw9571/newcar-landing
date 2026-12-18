@@ -70,7 +70,7 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
     },
     // SK 다이렉트 즉시출고 (홈서버 연동)
     async listNc() {
-      const r = await req('cars?select=sk_prod_id,visible&sk_prod_id=not.is.null&limit=2000');
+      const r = await req('cars?select=sk_prod_id,visible,image_custom&sk_prod_id=not.is.null&limit=2000');
       return r.json();
     },
     async upsertNc(rows) {

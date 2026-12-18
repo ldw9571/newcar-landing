@@ -162,3 +162,28 @@ test('nc_sync: SK 빠른배송 목록 → 즉시출고 추가·갱신·숨김', 
   const empty = await handleUsedSync({ action: 'nc_sync', items: [] }, T, deps);
   assert.equal(empty.body.skipped, true);
 });
+
+test('nc_sync: 전체 신차 + 빠른배송 구분, 직접 올린 사진은 유지, 대량 사라짐은 보류', async () => {
+  const { handleUsedSync, ncRow } = await import('../netlify/lib/used.mjs');
+  const T = 'tk-0123456789abcdef';
+  const before = [{ sk_prod_id: 'MP0000000001', visible: true, image_custom: true }, { sk_prod_id: 'MP0000000002', visible: true, image_custom: false }];
+  const ups = [], hid = [];
+  const deps = { token: T, now: () => 0, db: { listNc: async () => before, upsertNc: async (r) => ups.push(r), hideNc: async (ids) => hid.push(...ids) } };
+  const it = (id, fast, img) => ({ prod_id: id, maker: '현대', model: '그랜저', grade: '프리미엄', fuel: '하이브리드', monthly: 284600, term: '48', stock: 3, fast, image: img,
+    info: { grade: '프리미엄', factory_price: 50530000, images: ['https://file.carisyou.com/a.png', 'https://evil.com/b.png'], conditions: [{ name: '약정 주행거리 조건', options: ['1만Km 이하', '', '2만Km 이하'] }, { name: '계약기간조건', options: ['', ''] }] } });
+  const out = await handleUsedSync({ action: 'nc_sync', items: [it('MP0000000001', true, 'https://file.carisyou.com/x.png'), it('MP0000000002', false, null)] }, T, deps);
+  assert.equal(out.body.total, 2); assert.equal(out.body.fast, 1); assert.equal(out.body.no_photo, 1);
+  const flat = ups.flat();
+  const a = flat.find((r) => r.sk_prod_id === 'MP0000000001'), b = flat.find((r) => r.sk_prod_id === 'MP0000000002');
+  assert.equal('image_url' in a, false, '직접 올린 사진은 덮어쓰지 않음');
+  assert.equal(a.instant, true); assert.equal(b.instant, false); assert.equal(b.stock, 0); assert.equal(b.badge, '');
+  assert.deepEqual(a.sk_info.images, ['https://file.carisyou.com/a.png']);
+  assert.deepEqual(a.sk_info.conditions, [{ name: '약정 주행거리 조건', options: ['1만Km 이하', '2만Km 이하'] }]);
+  assert.equal(ncRow({ prod_id: 'MP0000000003', model: 'x', monthly: 200000 }).instant, true, 'fast 없으면 예전처럼 즉시출고');
+  // 30대 중 20대가 갑자기 사라지면 내리지 않음
+  const many = Array.from({ length: 30 }, (_, i) => ({ sk_prod_id: 'MP' + String(i).padStart(10, '0'), visible: true }));
+  const hid2 = [];
+  const deps2 = { token: T, now: () => 0, db: { listNc: async () => many, upsertNc: async () => {}, hideNc: async (ids) => hid2.push(...ids) } };
+  const o2 = await handleUsedSync({ action: 'nc_sync', items: many.slice(0, 10).map((m) => it(m.sk_prod_id, true, null)) }, T, deps2);
+  assert.equal(hid2.length, 0); assert.equal(o2.body.held, 20);
+});

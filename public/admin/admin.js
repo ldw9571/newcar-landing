@@ -102,7 +102,7 @@ if (live) {
       mk(30, '최수연', '01045678901', '개인', 'BMW 520i M 스포츠', '선수금 없이 가능한지', 'sent'),
       mk(40, 'asdf', '01000000001', '개인', '상담 후 결정', '', 'blocked_ip')
     ],
-    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, sms_balance: 2800, sms_low_balance: 3000, auto_assign: true, assign_sms: true, sms_worker_seen: new Date(now - 30e3).toISOString(), sms_balance_at: new Date(now - 3600e3).toISOString(), brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00', side_mode: 'dealer', side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기', tv_title: '상담 영상', privacy_name: '', privacy_phone: '', privacy_email: '' },
+    settings: { theme: 'blue', video_main_id: 'WipGGQcNIBs', video_main_title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!', video_shorts_id: 't0Nz3regnoE', video_shorts_title: '차찾남 쇼츠', video_main_list: [{ id: 'WipGGQcNIBs', title: '[LIVE] 차찾남의 봄맞이 중고차 핫 딜!' }], show_stats: false, stat_quotes: 0, stat_month: 0, stat_total: 0, sms_enabled: true, sms_recipients: ['01011112222'], sms_format: 'short', dedupe_hours: 24, ip_per_hour: 3, daily_cap: 30, alert_enabled: true, alert_recipients: ['01099990000'], alert_sent: {}, sms_balance: 2800, sms_low_balance: 3000, auto_assign: true, assign_sms: false, sms_worker_seen: new Date(now - 30e3).toISOString(), sms_balance_at: new Date(now - 3600e3).toISOString(), brand: '중앙센터', brand_partner: 'SK렌터카', dealer_badge: 'SK렌터카 정식 대리점', phone: '0000-0000', company_name: '', ceo: '', biz_no: '', address: '', hours: '평일 09:00~18:00', side_mode: 'dealer', side_tag: 'SK렌터카 정식 대리점', side_title: 'SK렌터카\n정식 대리점\n중앙센터', side_desc: 'SK렌터카와 정식 계약한 대리점이 견적부터 출고까지 직접 상담합니다.', side_points: 'SK렌터카 정식 계약 대리점\n이번 달 특판 조건 바로 안내\n계약부터 출고까지 1:1 전담', side_btn: '무료 견적 받기', tv_title: '상담 영상', privacy_name: '', privacy_phone: '', privacy_email: '' },
     used: [
       { id: 'u1', encar_id: '41234567', title: '현대 더 뉴 그랜저 2.5 캘리그래피', manufacturer: '현대', model: '그랜저', year_month: '202305', mileage: 18000, fuel: '가솔린', monthly_fee: 69, residual_month: 32, photos: [], status: 'sale', visible: true, encar_url: 'https://fem.encar.com/cars/detail/41234567', contents: '', created_at: new Date(now - 5 * HOUR).toISOString() },
       { id: 'u2', encar_id: '41234568', title: '기아 쏘렌토 하이브리드 시그니처', manufacturer: '기아', model: '쏘렌토', year_month: '202402', mileage: 9000, fuel: '하이브리드', monthly_fee: 85, residual_month: 44, photos: [], status: 'sold', sold_at: new Date(now - 20 * HOUR).toISOString(), visible: true, encar_url: '', contents: '', created_at: new Date(now - 50 * HOUR).toISOString() }
@@ -587,7 +587,7 @@ function asgControl(l) {
   if (canAssign() && state.staff) {
     const opts = state.staff.map((p) => `<option value="${esc(p.user_id)}" ${l.assignee_id === p.user_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
     return `<select class="asg-sel" data-lasg="${esc(l.id)}" aria-label="담당자"><option value="">미배정${l.assignee && !l.assignee_id ? ` (${esc(l.assignee)})` : ''}</option>${opts}</select>` +
-      (l.assignee_id ? `<button class="btn btn-sm asg-send" type="button" data-lsend="${esc(l.id)}">담당자에게 문자</button>` : '');
+      (l.assignee_id && state.settings?.assign_sms === true ? `<button class="btn btn-sm asg-send" type="button" data-lsend="${esc(l.id)}">담당자에게 문자</button>` : '');
   }
   if (canAssign()) return `<input class="asg" list="assigneeList" data-lasg="${esc(l.id)}" value="${esc(l.assignee || '')}" placeholder="담당자" maxlength="20" aria-label="담당자">`;
   return `<span class="asg-name">${esc(l.assignee || '미배정')}</span>`;
@@ -603,13 +603,13 @@ function renderAssignPanel() {
   box.classList.remove('hidden');
   const pool = staff.filter((p) => p.assign_on);
   $('#assignInfo').innerHTML = pool.length
-    ? `배정 순서: ${pool.map((p, i) => `${i + 1}. ${esc(p.name)}${p.has_phone ? '' : ' <span class="bad-num">(휴대폰 없음)</span>'}`).join(' → ')}${state.role === 'dev' ? ' · <a href="#team" data-go-team>순서·대상 바꾸기</a>' : ''}`
+    ? `배정 순서: ${pool.map((p, i) => `${i + 1}. ${esc(p.name)}${p.has_phone || s.assign_sms !== true ? '' : ' <span class="bad-num">(휴대폰 없음)</span>'}`).join(' → ')}${state.role === 'dev' ? ' · <a href="#team" data-go-team>순서·대상 바꾸기</a>' : ''}`
     : `배정 대상 판매자가 없어요.${state.role === 'dev' ? ' <a href="#team" data-go-team>관리자 계정</a>에서 "배정 대상"을 체크해 주세요.' : ' 개발자에게 요청해 주세요.'}`;
 }
 async function refreshAssignSettings() {
   try { state.settings = await api.settings(); } catch { /* */ }
   const s = state.settings || {};
-  $('#autoAssign').checked = !!s.auto_assign; $('#assignSms').checked = s.assign_sms !== false;
+  $('#autoAssign').checked = !!s.auto_assign; $('#assignSms').checked = s.assign_sms === true;
   $('#autoAssign').disabled = $('#assignSms').disabled = !('auto_assign' in s);
   renderAssignPanel();
 }
@@ -618,7 +618,7 @@ $('#assignSave').addEventListener('click', async () => {
   if (!('auto_assign' in (state.settings || {}))) return toast('Supabase에서 supabase/018_assign.sql을 먼저 실행해 주세요');
   const patch = { auto_assign: $('#autoAssign').checked, assign_sms: $('#assignSms').checked };
   if (patch.auto_assign && !(state.staff || []).some((p) => p.assign_on)) toast('배정 대상 판매자가 없어서 자동 배정이 되지 않아요');
-  try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast(`자동 배정 ${patch.auto_assign ? '켜짐' : '꺼짐'} · 배정 문자 ${patch.assign_sms ? '켜짐' : '꺼짐'}`); }
+  try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast(`자동 배정 ${patch.auto_assign ? '켜짐' : '꺼짐'} · 담당자 문자 ${patch.assign_sms ? '켜짐' : '꺼짐'}`); renderLeads(); }
   catch (err) { toast('저장 실패: ' + err.message); }
 });
 $('#leadAsgFilter').addEventListener('change', (e) => { state.asgFilter = e.target.value; renderLeads(); });
@@ -631,8 +631,8 @@ $('#leadRows').addEventListener('change', async (e) => {
   const patch = st ? { status: st.value } : as.tagName === 'SELECT' ? { assignee_id: as.value || null } : { assignee: as.value.trim() || null };
   if (as && as.tagName === 'SELECT') {
     const who = (state.staff || []).find((p) => p.user_id === as.value);
-    const auto = state.settings?.assign_sms !== false && state.settings?.sms_enabled !== false;
-    if (!confirm(who ? `이 상담을 ${who.name}님에게 배정할까요?${auto && who.has_phone ? '\n(배정 문자가 자동으로 가요)' : '\n(배정한 뒤 [담당자에게 문자]를 누르면 문자가 가요)'}` : '배정을 해제할까요?')) { renderLeads(); return; }
+    const auto = state.settings?.assign_sms === true && state.settings?.sms_enabled !== false;
+    if (!confirm(who ? `이 상담을 ${who.name}님에게 배정할까요?${auto && who.has_phone ? '\n(담당자에게 문자가 자동으로 가요)' : '\n(문자는 안 가요. 담당자가 본인 아이디로 들어오면 보여요)'}` : '배정을 해제할까요?')) { renderLeads(); return; }
   }
   try {
     await api.updateLead(id, patch); Object.assign(l, patch);

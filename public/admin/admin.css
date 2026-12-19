@@ -280,3 +280,9 @@ body.is-dragging, body.is-dragging *{cursor:grabbing !important;user-select:none
 .pager .pg.cur{background:#1F2733;color:#fff;border-color:#1F2733}
 .pager .pg:disabled{opacity:.35;cursor:default}
 .pager select{height:30px;border:1px solid #D9DEE5;border-radius:7px;font:inherit}
+/* 변경 기록 */
+tr.log-del td{background:#FFF7F5}
+.log-dlg{max-width:620px;width:calc(100% - 32px)}
+.log-diff{width:100%;border-collapse:collapse;font-size:14px}
+.log-diff th,.log-diff td{text-align:left;padding:8px 10px;border-bottom:1px solid #EEF1F5;vertical-align:top}
+.log-diff th{color:#5B677A;font-weight:600;background:#F8F9FB}

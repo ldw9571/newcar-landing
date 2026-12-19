@@ -36,6 +36,7 @@
     <button type="button" data-view="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>사이트 디자인</button>
     <button type="button" data-view="info"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>사이트 정보</button>
     <button type="button" data-view="analytics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>분석</button>
+    <button type="button" data-view="log"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>변경 기록</button>
     <button type="button" data-view="team"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11h5M18.5 8.5v5"/></svg>관리자 계정</button>
     <span class="spacer"></span>
     <p class="who"><span id="who"></span><br><b id="roleName" style="font-size:12px"></b></p>
@@ -370,6 +371,21 @@
       <div id="anaBody"><p class="muted">불러오는 중…</p></div>
     </section>
 
+    <section data-section="log" class="hidden">
+      <div class="head"><div><h1>변경 기록</h1><p>누가·언제·무엇을 등록/수정/삭제했는지 DB가 자동으로 남겨요. 지운 신차·중고렌트는 여기서 되살릴 수 있어요. (개발자만)</p></div></div>
+      <div class="filters" id="logFilters">
+        <select id="logTbl" class="seller-sel" aria-label="대상"><option value="">대상 전체</option><option value="cars">신차</option><option value="used_cars">중고렌트</option><option value="leads">상담</option><option value="admins">관리자 계정</option></select>
+        <select id="logAct" class="seller-sel" aria-label="한 일"><option value="">한 일 전체</option><option value="insert">등록</option><option value="update">수정</option><option value="delete">삭제</option></select>
+        <select id="logWho" class="seller-sel" aria-label="누가"><option value="">누가: 전체</option></select>
+        <select id="logDays" class="seller-sel" aria-label="기간"><option value="7">최근 7일</option><option value="30" selected>최근 30일</option><option value="90">최근 90일</option><option value="3650">전체</option></select>
+        <label class="pchk"><input type="checkbox" id="logHideSort" checked>순서만 바꾼 기록 숨기기</label>
+        <input id="logQ" class="seller-sel" placeholder="차량·고객 이름 검색" style="min-width:180px">
+        <b id="logCount" class="lead-count"></b>
+      </div>
+      <div class="panel tbl-wrap"><table><thead><tr><th>시각</th><th>누가</th><th>대상</th><th>무엇</th><th>한 일</th><th></th></tr></thead><tbody id="logRows"></tbody></table></div>
+      <div class="pager" id="logPager"></div>
+    </section>
+
     <section data-section="team" class="hidden">
       <div class="head"><div><h1>관리자 계정</h1><p>판매관리자마다 쓸 수 있는 메뉴를 골라 주세요. 기본은 <b>차량 관리</b>와 <b>상담 목록</b>이에요. <b>상담 목록</b>만 있으면 본인에게 배정된 상담만 보이고, <b>전체 상담·배정</b>이 있으면 모든 상담을 보고 판매자에게 배정할 수 있어요. <b>관리자 계정</b>·<b>분석</b>은 개발자만 쓸 수 있습니다.</p></div><button class="btn btn-accent" type="button" id="teamAdd">＋ 관리자 추가</button></div>
       <div class="panel tbl-wrap"><table><thead><tr><th>계정</th><th>등급</th><th>쓸 수 있는 메뉴</th><th>상담 배정</th><th></th></tr></thead><tbody id="teamRows"></tbody></table>
@@ -393,6 +409,7 @@
         <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" type="button" id="teamCancel">취소</button><button class="btn btn-primary" type="submit">추가하기</button></div>
       </form>
 </dialog>
+<dialog id="logDlg" class="pw-dlg log-dlg" aria-labelledby="logDlgTitle"><h2 id="logDlgTitle" style="margin:0 0 10px;font-size:18px">변경 내용</h2><div id="logDlgBody"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" type="button" id="logDlgClose">닫기</button></div></dialog>
 <dialog id="docDlg" class="pw-dlg doc-dlg" aria-labelledby="docTitle"><h2 id="docTitle" style="margin:0 0 10px;font-size:18px">견적서 사진</h2><div id="docBody" class="doc-body"></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn" type="button" id="docClose">닫기</button></div></dialog>
 <dialog id="pwDlg" class="pw-dlg" aria-labelledby="pwTitle">
   <form id="pwForm" method="dialog">

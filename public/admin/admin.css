@@ -262,3 +262,7 @@ body.is-dragging, body.is-dragging *{cursor:grabbing !important;user-select:none
 /* 놓은 뒤 잠깐 반짝 */
 @keyframes justMoved{0%{background:#FFD9C9}100%{background:transparent}}
 #carRows tr.just-moved td{animation:justMoved 1.4s ease-out}
+/* 분석: 직접 기간 고르기 */
+.ana-custom{display:inline-flex;align-items:center;gap:6px;margin-left:6px;padding:3px 6px;border-radius:9px;border:1px solid transparent;font-size:13px}
+.ana-custom input[type=date]{height:32px;border:1px solid #D9DEE5;border-radius:7px;padding:0 8px;font:inherit;background:#fff}
+.ana-custom.on{border-color:#E8501E;background:#FFF4EF}

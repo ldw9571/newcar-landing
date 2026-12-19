@@ -1220,6 +1220,10 @@ function anaRange(key) {
   const at = (yy, mm, dd) => new Date(Date.UTC(yy, mm, dd) - KST);
   const end = new Date(); let start, label;
   if (key === 'lastmonth') { start = at(y, m - 1, 1); const e = at(y, m, 1); return { start, end: e, label: `${y}년 ${m}월`.replace(`${y}년 0월`, `${y - 1}년 12월`), months: 1 }; }
+  if (key === 'custom' && state.arFrom && state.arTo) {
+    const [fy, fm, fd] = state.arFrom.split('-').map(Number), [ty, tm, td] = state.arTo.split('-').map(Number);
+    return { start: at(fy, fm - 1, fd), end: at(ty, tm - 1, td + 1), label: '직접 고른 기간' };
+  }
   if (key === 'd30') { start = new Date(Date.now() - 30 * 24 * HOUR); label = '최근 30일'; }
   else if (key === 'd90') { start = new Date(Date.now() - 90 * 24 * HOUR); label = '최근 90일'; }
   else if (key === 'year') { start = at(y, 0, 1); label = `${y}년`; }
@@ -1229,6 +1233,7 @@ function anaRange(key) {
 
 async function loadAnalytics() {
   const body = $('#anaBody');
+  if (!$('#anaFrom').value) { const t = kDay(new Date().toISOString()); $('#anaFrom').value = t.slice(0, 8) + '01'; $('#anaTo').value = t; }
   const r = anaRange(state.ar), len = r.end - r.start, prev = { start: new Date(r.start - len), end: r.start };
   const since13 = new Date(Date.now() - 400 * 24 * HOUR);
   const from = new Date(Math.min(since13, prev.start));
@@ -1471,7 +1476,7 @@ body{background:#F4F6F9;margin:0;font-family:Pretendard,'Apple SD Gothic Neo','M
 ${body.innerHTML}
 <p class="rep-foot">관리자 화면 › 분석에서 만든 보고서예요. 차단된 장난 신청은 숫자에서 뺐어요.</p>
 </div><button class="btn btn-accent no-print" onclick="print()">🖨 인쇄 · PDF로 저장</button></body></html>`;
-  return { html, name: `${brand}_분석보고서_${r.label.replace(/\s+/g, '')}_${made.slice(0, 10)}.html` };
+  return { html, name: `${brand}_분석보고서_${kDay(r.start.toISOString())}_${kDay(new Date(r.end - 1).toISOString())}.html` };
 }
 $('#anaReport').addEventListener('click', async () => {
   try {
@@ -1490,8 +1495,20 @@ $('#anaPdf').addEventListener('click', async () => {
     setTimeout(() => { try { w.focus(); w.print(); } catch { /* 사용자가 창을 닫음 */ } }, 600);
   } catch (err) { if (w) w.close(); toast('PDF 만들기 실패: ' + err.message); }
 });
+// 직접 기간 고르기: 시작일·종료일 넣고 [기간 적용]
+$('#anaApply').addEventListener('click', () => {
+  const f = $('#anaFrom').value, t = $('#anaTo').value;
+  if (!f || !t) return toast('시작일과 종료일을 둘 다 골라 주세요');
+  if (f > t) return toast('시작일이 종료일보다 늦어요');
+  if ((Date.parse(t) - Date.parse(f)) / 86400000 > 366) return toast('기간은 1년(366일)까지 볼 수 있어요');
+  state.ar = 'custom'; state.arFrom = f; state.arTo = t;
+  $$('#anaRange [data-ar]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+  $('#anaCustom').classList.add('on');
+  loadAnalytics().catch((err) => toast('불러오기 실패: ' + err.message));
+});
 $('#anaRange').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ar]'); if (!b) return;
+  $('#anaCustom').classList.remove('on');
   state.ar = b.dataset.ar; $$('#anaRange [data-ar]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
   loadAnalytics().catch((err) => toast('불러오기 실패: ' + err.message));
 });

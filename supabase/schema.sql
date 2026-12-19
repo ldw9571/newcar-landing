@@ -960,122 +960,80 @@ grant execute on function public.lead_send_assign(uuid) to authenticated;
 -- 관리자 > 상담 목록 > 상담 배정 칸의 "담당자에게도 문자"로 다시 켤 수 있어요. 여러 번 실행해도 안전
 alter table public.settings alter column assign_sms set default false;
 update public.settings set assign_sms = false where id = 1;
--- 025 변경 기록: 누가·언제·무엇을 등록/수정/삭제했는지 DB가 자동으로 남김
--- 대상: 신차(cars), 중고렌트(used_cars), 상담(leads: 진행 상태·담당자·삭제), 관리자 계정(admins)
--- 사람이 한 일(관리자 화면)은 전부, 홈서버 자동 작업은 추가·삭제만 남김 (6시간·30분 갱신은 너무 많아서 뺌)
+-- 025 누가 등록·수정·삭제했는지: 차량 데이터 안에 바로 남김 (따로 쌓이는 기록 표 없음)
+-- 신차(cars)·중고렌트(used_cars): 등록자 / 마지막 수정자 / 삭제자·삭제 시각
+-- 삭제는 실제로 지우지 않고 "삭제됨"으로 표시 (홈페이지에서는 안 보이고, 관리자 화면에서 되살릴 수 있음)
+-- 상담(leads): 마지막으로 진행 상태·담당자를 바꾼 사람
 -- 개발 DB(newcar-dev) → 운영 DB(newcar-landing) 순서로 SQL Editor에서 Run
 
-create table if not exists public.change_log (
-  id bigserial primary key,
-  at timestamptz not null default now(),
-  tbl text not null,                 -- cars | used_cars | leads | admins
-  row_id text not null,
-  action text not null check (action in ('insert', 'update', 'delete')),
-  actor uuid,                        -- 관리자 계정 (비어 있으면 홈서버 자동 작업이나 SQL 직접 실행)
-  actor_name text not null default '',
-  label text not null default '',    -- 사람이 알아볼 이름 (예: 기아 셀토스, 고객 이름)
-  changed text[] not null default '{}', -- 바뀐 칸 이름 (수정일 때)
-  before jsonb,                      -- 바뀌기 전 (삭제 때는 되살리기에 씀)
-  after jsonb
-);
-create index if not exists change_log_at_idx on public.change_log (at desc);
-create index if not exists change_log_row_idx on public.change_log (tbl, row_id, at desc);
+alter table public.cars
+  add column if not exists created_by text not null default '',
+  add column if not exists updated_by text not null default '',
+  add column if not exists deleted_at timestamptz,
+  add column if not exists deleted_by text not null default '';
+alter table public.used_cars
+  add column if not exists created_by text not null default '',
+  add column if not exists updated_by text not null default '',
+  add column if not exists deleted_at timestamptz,
+  add column if not exists deleted_by text not null default '';
+alter table public.leads
+  add column if not exists updated_by text not null default '';
 
-alter table public.change_log enable row level security;
-drop policy if exists "change_log: dev read" on public.change_log;
-create policy "change_log: dev read" on public.change_log for select to authenticated using (public.is_dev());
--- 쓰기는 아래 트리거만 (화면에서 직접 쓰거나 고칠 수 없음)
-revoke insert, update, delete on public.change_log from anon, authenticated;
--- 홈서버 매일 백업(읽기 전용 계정)이 기록도 같이 백업
-do $$ begin
-  if exists (select 1 from pg_roles where rolname = 'sync_reader') then
-    grant select on public.change_log to sync_reader;
-    drop policy if exists "sync_reader: read" on public.change_log;
-    create policy "sync_reader: read" on public.change_log for select to sync_reader using (true);
-  end if;
-end $$;
+-- 지금 일하는 사람 이름: 관리자 이름 / 홈서버(자동) / SQL 직접 실행
+create or replace function public.actor_name()
+returns text language sql stable security definer set search_path = public as $$
+  select case
+    when auth.uid() is not null then coalesce((select coalesce(nullif(memo, ''), split_part(coalesce(email, ''), '@', 1)) from public.admins where user_id = auth.uid()), '관리자')
+    when coalesce(auth.role(), '') = 'service_role' then '홈서버(자동)'
+    else 'SQL 직접 실행' end;
+$$;
 
-create or replace function public.log_change()
+-- 등록·수정할 때 이름 찍기 + 삭제된 차는 다시 노출되지 않게
+create or replace function public.stamp_who()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare
-  uid uuid := auth.uid();
-  who text := '';
-  o jsonb := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end;
-  n jsonb := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end;
-  r jsonb := coalesce(n, o);
-  keys text[] := '{}';
-  lbl text;
-  rid text;
 begin
-  -- 홈서버가 밤마다 개발 DB를 운영과 맞출 때는 기록하지 않음
-  if current_setting('app.skip_log', true) = 'on' then return null; end if;
-  -- 홈서버(서비스 키)·SQL 직접 실행은 추가·삭제만
-  if uid is null and tg_op = 'UPDATE' then return null; end if;
-  if uid is not null then
-    select coalesce(nullif(memo, ''), split_part(coalesce(email, ''), '@', 1)) into who from public.admins where user_id = uid;
-  elsif coalesce(auth.role(), '') = 'service_role' then who := '홈서버(자동)';
-  else who := 'SQL 직접 실행';
+  if current_setting('app.skip_log', true) = 'on' then return new; end if;  -- 홈서버가 밤마다 개발 DB를 맞출 때는 그대로
+  if tg_op = 'INSERT' then
+    new.created_by := public.actor_name();
+  elsif auth.uid() is not null and (new.deleted_at is not distinct from old.deleted_at or (old.deleted_at is not null and new.deleted_at is null)) then
+    new.updated_by := public.actor_name();   -- 사람이 고치거나 되살린 것만 (홈서버 자동 갱신은 마지막 수정자를 덮지 않음)
   end if;
-
-  if tg_op = 'UPDATE' then
-    select coalesce(array_agg(k order by k), '{}') into keys
-      from jsonb_object_keys(n) k
-     where k not in ('updated_at') and (o -> k) is distinct from (n -> k);
-    if cardinality(keys) = 0 then return null; end if;
-    -- 수정은 바뀐 칸만 전/후로 저장 (줄 전체를 매번 복사하지 않아 가볍게)
-    select jsonb_object_agg(k, o -> k), jsonb_object_agg(k, n -> k) into o, n from unnest(keys) k;
-  end if;
-
-  if tg_table_name = 'leads' then
-    -- 상담은 진행 상태·담당자가 바뀔 때와 삭제만 (개인정보는 삭제 때만 통째로 보관)
-    if tg_op = 'UPDATE' and not (keys && array['status', 'assignee_id', 'assignee']) then return null; end if;
-    if tg_op = 'INSERT' then return null; end if;
-    if tg_op = 'UPDATE' then
-      o := jsonb_build_object('status', o -> 'status', 'assignee', o -> 'assignee', 'assignee_id', o -> 'assignee_id');
-      n := jsonb_build_object('status', n -> 'status', 'assignee', n -> 'assignee', 'assignee_id', n -> 'assignee_id');
-    end if;
-    lbl := concat_ws(' · ', r ->> 'name', r ->> 'car_name');
-  elsif tg_table_name = 'cars' then
-    lbl := concat_ws(' ', r ->> 'brand', r ->> 'name');
-  elsif tg_table_name = 'used_cars' then
-    lbl := coalesce(nullif(r ->> 'title', ''), concat_ws(' ', r ->> 'manufacturer', r ->> 'model'));
-  elsif tg_table_name = 'admins' then
-    lbl := concat_ws(' · ', nullif(r ->> 'memo', ''), split_part(coalesce(r ->> 'email', ''), '@', 1));
-  end if;
-  rid := coalesce(r ->> 'id', r ->> 'user_id', '');
-
-  insert into public.change_log (tbl, row_id, action, actor, actor_name, label, changed, before, after)
-  values (tg_table_name, rid, lower(tg_op), uid, coalesce(who, ''), coalesce(lbl, ''), keys, o, n);
-  return null;
+  if new.deleted_at is not null then new.visible := false; end if;           -- 삭제된 차는 자동 갱신이 와도 계속 숨김
+  return new;
 end $$;
 
-drop trigger if exists cars_log on public.cars;
-create trigger cars_log after insert or update or delete on public.cars for each row execute function public.log_change();
-drop trigger if exists used_cars_log on public.used_cars;
-create trigger used_cars_log after insert or update or delete on public.used_cars for each row execute function public.log_change();
-drop trigger if exists leads_log on public.leads;
-create trigger leads_log after update or delete on public.leads for each row execute function public.log_change();
-drop trigger if exists admins_log on public.admins;
-create trigger admins_log after insert or update or delete on public.admins for each row execute function public.log_change();
-
--- 지운 신차·중고를 기록에서 되살리기 (개발자만)
-create or replace function public.restore_deleted(p_log bigint)
-returns text language plpgsql security definer set search_path = public as $$
-declare g public.change_log;
+-- 삭제 → "삭제됨" 표시로 바꿈 (진짜로 지우려면: begin; set local app.hard_delete = 'on'; delete ...; commit;)
+create or replace function public.soft_delete()
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if not public.is_dev() then raise exception 'not allowed'; end if;
-  select * into g from public.change_log where id = p_log;
-  if g.id is null or g.action <> 'delete' or g.before is null then raise exception '되살릴 수 있는 삭제 기록이 아니에요'; end if;
-  if g.tbl = 'cars' then
-    if exists (select 1 from public.cars where id = (g.before ->> 'id')::uuid) then raise exception '이미 있는 차예요'; end if;
-    insert into public.cars select * from jsonb_populate_record(null::public.cars, g.before);
-  elsif g.tbl = 'used_cars' then
-    if exists (select 1 from public.used_cars where id = (g.before ->> 'id')::uuid) then raise exception '이미 있는 차예요'; end if;
-    insert into public.used_cars select * from jsonb_populate_record(null::public.used_cars, g.before);
-  else
-    raise exception '신차·중고렌트만 되살릴 수 있어요';
-  end if;
-  return g.label;
+  if current_setting('app.hard_delete', true) = 'on' or current_setting('app.skip_log', true) = 'on' then return old; end if;
+  if old.deleted_at is not null then return null; end if;
+  execute format('update %I.%I set deleted_at = now(), deleted_by = $1, visible = false where id = $2', tg_table_schema, tg_table_name)
+    using public.actor_name(), old.id;
+  return null;  -- 실제 삭제는 하지 않음
 end $$;
-revoke all on function public.restore_deleted(bigint) from public, anon;
-grant execute on function public.restore_deleted(bigint) to authenticated;
+
+drop trigger if exists cars_who on public.cars;
+create trigger cars_who before insert or update on public.cars for each row execute function public.stamp_who();
+drop trigger if exists cars_soft_delete on public.cars;
+create trigger cars_soft_delete before delete on public.cars for each row execute function public.soft_delete();
+drop trigger if exists used_cars_who on public.used_cars;
+create trigger used_cars_who before insert or update on public.used_cars for each row execute function public.stamp_who();
+drop trigger if exists used_cars_soft_delete on public.used_cars;
+create trigger used_cars_soft_delete before delete on public.used_cars for each row execute function public.soft_delete();
+
+-- 상담: 진행 상태·담당자를 바꾼 사람
+create or replace function public.stamp_lead_who()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if current_setting('app.skip_log', true) = 'on' or auth.uid() is null then return new; end if;
+  if new.status is distinct from old.status or new.assignee_id is distinct from old.assignee_id or new.assignee is distinct from old.assignee then
+    new.updated_by := public.actor_name();
+  end if;
+  return new;
+end $$;
+drop trigger if exists leads_who on public.leads;
+create trigger leads_who before update on public.leads for each row execute function public.stamp_lead_who();
+
+-- 되살리기: 삭제 표시를 지움 (노출은 꺼진 채로 돌아오니, 확인하고 켜면 됨)
+-- (관리자 화면에서 deleted_at 을 비우는 update 로 처리. 권한은 기존 차량 수정 권한 그대로)

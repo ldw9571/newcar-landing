@@ -38,8 +38,6 @@ if (live) {
     async setPerms(uid, perms) { must(await sb.rpc('admin_set_perms', { p_user: uid, p_perms: perms })); },
     async unassign(uid) { must(await sb.rpc('admin_remove', { p_user: uid })); },
     async staff() { const r = await sb.rpc('staff_list'); return r.error ? null : r.data; },
-    async changeLog(sinceIso) { const r = await sb.from('change_log').select('*').gte('at', sinceIso).order('at', { ascending: false }).limit(3000); if (r.error) throw new Error(/change_log|schema cache|does not exist/i.test(r.error.message) ? 'Supabase에서 supabase/025_change_log.sql을 먼저 실행해 주세요' : r.error.message); return r.data; },
-    async restoreDeleted(id) { return must(await sb.rpc('restore_deleted', { p_log: id })); },
     async setStaff(uid, phone, on, order) { must(await sb.rpc('admin_set_staff', { p_user: uid, p_phone: phone, p_assign_on: on, p_order: order })); },
     async resend(leadId) { must(await sb.rpc('sms_resend', { p_lead: leadId })); },
     async cars() { return must(await sb.from('cars').select('*').order('sort').order('created_at', { ascending: false })); },
@@ -138,14 +136,6 @@ if (live) {
     async upload(file) { return URL.createObjectURL(file); },
     async usedList() { return [...mem.used]; },
     async usedSellers() { return []; },
-    async changeLog() { const t = (h) => new Date(Date.now() - h * HOUR).toISOString();
-      return [
-        { id: 5, at: t(1), tbl: 'cars', row_id: 'd3', action: 'delete', actor_name: '김선영', label: 'BMW 520i M 스포츠', changed: [], before: { id: 'd3', brand: 'BMW', name: '520i M 스포츠', monthly_price: 790000 }, after: null },
-        { id: 4, at: t(3), tbl: 'cars', row_id: 'd1', action: 'update', actor_name: '조호정', label: 'KIA 쏘렌토 하이브리드', changed: ['monthly_price', 'visible'], before: { monthly_price: 460000, visible: false }, after: { monthly_price: 450000, visible: true } },
-        { id: 3, at: t(5), tbl: 'leads', row_id: 'l1', action: 'update', actor_name: '조호정', label: '김민수 · KIA 쏘렌토 하이브리드', changed: ['status', 'status_at'], before: { status: 'new' }, after: { status: 'contracted' } },
-        { id: 2, at: t(8), tbl: 'cars', row_id: 'd4', action: 'insert', actor_name: '홈서버(자동)', label: '기아 셀토스', changed: [], before: null, after: { brand: '기아', name: '셀토스' } },
-        { id: 1, at: t(30), tbl: 'admins', row_id: 's2', action: 'update', actor_name: '이동우', label: '김선영 · sxn0112', changed: ['perms'], before: { perms: ['leads'] }, after: { perms: ['cars', 'used', 'leads'] } }]; },
-    async restoreDeleted() { return 'BMW 520i M 스포츠'; },
     async leadsAll(since) { return demoAna().leads.filter((l) => l.created_at >= since); },
     async visits(sinceDay) { return demoAna().visits.filter((v) => v.day >= sinceDay); },
     async costs() { return demoAna().costs; },
@@ -166,8 +156,8 @@ if (live) {
 /* ---------- 화면 전환 / 로그인 ---------- */
 const state = { role: null, perms: [], cars: [], leads: [], settings: null, range: 'all', editing: null, pickedTheme: null, pendingImage: null };
 
-const VIEWS = ['cars', 'used', 'leads', 'sms', 'theme', 'info', 'analytics', 'log', 'team'];
-const VIEW_PERM = { cars: 'cars', used: 'used', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', analytics: '_dev', log: '_dev', team: '_dev' };
+const VIEWS = ['cars', 'used', 'leads', 'sms', 'theme', 'info', 'analytics', 'team'];
+const VIEW_PERM = { cars: 'cars', used: 'used', leads: 'leads', sms: 'sms', theme: 'design', info: 'info', analytics: '_dev', team: '_dev' };
 const PERM_NAME = { cars: '신차 관리', used: '중고렌트', leads: '상담 목록', leads_all: '전체 상담·배정', sms: '문자 설정', design: '사이트 디자인', info: '사이트 정보' };
 const ROLE_NAME = { dev: '개발자', sales: '판매관리자' };
 const can = (view) => state.role === 'dev' || state.perms.includes(VIEW_PERM[view]) || (view === 'leads' && state.perms.includes('leads_all'));
@@ -178,7 +168,7 @@ function show(view) {
   $$('[data-section]').forEach((s) => s.classList.toggle('hidden', s.dataset.section !== view));
   $$('.side [data-view]').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   history.replaceState(null, '', '#' + view);
-  ({ cars: loadCars, used: loadUsed, leads: loadLeads, sms: loadSms, theme: loadTheme, info: loadInfo, analytics: loadAnalytics, log: loadLog, team: loadTeam })[view]?.().catch((e) => toast('불러오기 실패: ' + e.message));
+  ({ cars: loadCars, used: loadUsed, leads: loadLeads, sms: loadSms, theme: loadTheme, info: loadInfo, analytics: loadAnalytics, team: loadTeam })[view]?.().catch((e) => toast('불러오기 실패: ' + e.message));
 }
 
 async function boot() {
@@ -257,14 +247,31 @@ $$('.side [data-view]').forEach((b) => b.addEventListener('click', () => show(b.
 /* ---------- 차량 관리 ---------- */
 const noPhoto = (c) => c.source === 'skdirect' && !c.image_url;
 async function loadCars() {
-  state.cars = await api.cars();
+  const all = await api.cars();
+  state.carsDeleted = all.filter((c) => c.deleted_at).sort((a, b) => (b.deleted_at > a.deleted_at ? 1 : -1));
+  state.cars = all.filter((c) => !c.deleted_at);   // 삭제된 차는 목록·순서에서 빼고 "삭제된 차"에서만
   renderCars();
+}
+// 누가 등록·수정했는지 한 줄
+const whoLine = (c) => { const t = [c.created_by && `등록 ${c.created_by}`, c.updated_by && `수정 ${c.updated_by}`].filter(Boolean).join(' · '); return t ? `<br><small class="who">${esc(t)}</small>` : ''; };
+function renderDeletedCars(rows) {
+  const list = state.carsDeleted || [];
+  $('#carCount').textContent = `삭제된 차 ${list.length}대`;
+  $('#carMove').classList.add('hidden');
+  rows.innerHTML = list.length ? list.map((c) => `<tr class="off"><td></td><td></td>
+    <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : '<span class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px">사진 없음</span>'}</td>
+    <td><b>${esc(c.brand)} ${esc(c.name)}</b>${whoLine(c)}<br><small class="del-who">삭제 ${esc(c.deleted_by || '알 수 없음')} · ${fmtTime(c.deleted_at)}</small></td>
+    <td>${esc(c.category)}</td><td class="price">월 ${won(c.monthly_price)}원</td><td>${c.source === 'skdirect' ? '<small class="muted">SK 연동</small>' : '-'}</td><td></td>
+    <td><button class="btn btn-sm btn-accent" type="button" data-restore="${esc(c.id)}">되살리기</button></td></tr>`).join('')
+    : '<tr><td colspan="9" class="muted" style="padding:40px;text-align:center">삭제된 차가 없어요.</td></tr>';
 }
 function renderCars() {
   const rows = $('#carRows');
   const mode = $('#carShow').value;
   const np = state.cars.filter(noPhoto).length;
   const pill = $('#noPhotoPill'); pill.classList.toggle('hidden', !np); pill.textContent = `사진 없는 차 ${np}대`;
+  const opt = $('#carShow').querySelector('option[value="deleted"]'); if (opt) opt.textContent = `삭제된 차${state.carsDeleted?.length ? ` (${state.carsDeleted.length})` : ''}`;
+  if (mode === 'deleted') return renderDeletedCars(rows);
   const shown = state.cars.map((c, i) => [c, i]).filter(([c]) => mode === 'all' || (mode === 'manual' && c.source !== 'skdirect') || (mode === 'sk' && c.source === 'skdirect') || (mode === 'nophoto' && noPhoto(c)));
   $('#carCount').textContent = `${shown.length}대` + (mode !== 'all' ? ` / 전체 ${state.cars.length}대` : '');
   if (!state.carSel) state.carSel = new Set();
@@ -278,7 +285,7 @@ function renderCars() {
       <td><input type="checkbox" data-sel="${esc(c.id)}" ${state.carSel.has(c.id) ? 'checked' : ''} aria-label="${esc(c.name)} 선택"></td>
       <td style="white-space:nowrap"><span class="drag" data-drag="${esc(c.id)}" title="꾹 누른 채로 끌어서 순서 바꾸기" aria-hidden="true">⠿</span> ${canMove ? `<button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button>` : ''}</td>
       <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : `<span class="thumb${noPhoto(c) ? ' thumb-miss' : ''}" style="display:flex;align-items:center;justify-content:center;font-size:11px">사진 없음</span>`}</td>
-      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}${c.image_custom ? ' <span class="pill p-ok">내 사진</span>' : ''}<br><small class="muted">${esc(c.source === 'skdirect' ? c.trim : [c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
+      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}${c.image_custom ? ' <span class="pill p-ok">내 사진</span>' : ''}<br><small class="muted">${esc(c.source === 'skdirect' ? c.trim : [c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small>${whoLine(c)}</td>
       <td>${esc(c.category)}</td>
       <td class="price">월 ${won(c.monthly_price)}원</td>
       <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}${c.source === 'skdirect' ? `<br><small class="muted" title="홈서버가 6시간마다 SK 다이렉트 빠른배송 목록으로 맞춰요. 가격·이름은 다음 갱신 때 SK 내용으로 돌아가고, 직접 고른 사진은 그대로 남아요">SK 연동 · 자동 갱신</small>` : ''}</td>
@@ -385,7 +392,8 @@ $('#carRows').addEventListener('click', async (e) => {
   try {
     if (t.dataset.vis) { const c = state.cars.find((x) => x.id === t.dataset.vis); await api.patchCar(c.id, { visible: !c.visible }); toast(c.visible ? '홈페이지에서 숨겼습니다' : '홈페이지에 노출합니다'); }
     else if (t.dataset.edit) { return openEditor(state.cars.find((x) => x.id === t.dataset.edit)); }
-    else if (t.dataset.del) { const c = state.cars.find((x) => x.id === t.dataset.del); if (!confirm(`${c.name}을(를) 삭제할까요? 판매만 잠시 멈추려면 '노출'을 끄세요.`)) return; await api.deleteCar(c.id); toast('삭제했습니다'); }
+    else if (t.dataset.del) { const c = state.cars.find((x) => x.id === t.dataset.del); if (!confirm(`${c.name}을(를) 삭제할까요?\n홈페이지에서 빠지고, 보기 → "삭제된 차"에 누가 지웠는지와 함께 보관돼요. 판매만 잠시 멈추려면 '노출'을 끄세요.`)) return; await api.deleteCar(c.id); toast('삭제했어요. 보기 → 삭제된 차에서 되살릴 수 있어요'); }
+    else if (t.dataset.restore) { const c = (state.carsDeleted || []).find((x) => x.id === t.dataset.restore); await api.patchCar(c.id, { deleted_at: null, deleted_by: '' }); toast(`${c.name}을(를) 되살렸어요. 노출을 켜면 홈페이지에 다시 나와요`); $('#carShow').value = 'all'; }
     else if (t.dataset.up || t.dataset.down) {
       const i = Number(t.dataset.up ?? t.dataset.down); const j = t.dataset.up ? i - 1 : i + 1;
       const list = [...state.cars]; [list[i], list[j]] = [list[j], list[i]];
@@ -696,7 +704,7 @@ function renderLeads() {
       <td style="white-space:nowrap"><a href="tel:${esc(l.phone)}" style="font-weight:700">${esc(fmtPhone(l.phone))}</a></td>
       <td>${esc(l.customer_type)}</td><td>${esc(l.car_name)}${det ? `<br><small class="muted">${esc(det)}</small>` : ''}${att.length ? `<br><button class="btn btn-sm" type="button" data-docs="${esc(l.id)}">견적서 사진 ${att.length}장 보기</button>` : ''}</td><td class="muted">${esc(l.memo) || '-'}</td>
       <td class="lead-prog"><select class="st st-${esc(l.status || 'new')}" data-lstatus="${esc(l.id)}" aria-label="진행 상태">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${(l.status || 'new') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-        ${asgControl(l)}${l.contracted_at ? `<small class="muted">계약 ${fmtTime(l.contracted_at)}</small>` : ''}</td>
+        ${asgControl(l)}${l.contracted_at ? `<small class="muted">계약 ${fmtTime(l.contracted_at)}</small>` : ''}${l.updated_by ? `<small class="who">변경 ${esc(l.updated_by)}</small>` : ''}</td>
       <td><span class="pill ${cls}" ${l.sms_error ? `title="${esc(l.sms_error)}"` : ''}>${lab}</span>${l.sms_body && RESENDABLE.includes(l.sms_status) ? `<br><button class="btn btn-sm" type="button" data-resend="${esc(l.id)}" style="margin-top:4px">다시 보내기</button>` : ''}</td></tr>`;
   }).join('') : '<tr><td colspan="9" class="muted" style="padding:40px;text-align:center">이 기간에 들어온 신청이 없습니다.</td></tr>';
 }
@@ -840,20 +848,20 @@ async function loadUsed() {
   if (!(state.useller in names)) state.useller = '';
   sel.innerHTML = '<option value="">전체 판매자</option>' + Object.entries(names).sort((a, b) => a[1].localeCompare(b[1], 'ko')).map(([k, v]) => `<option value="${esc(k)}">${esc(v)} · ${state.used.filter((u) => sellerKey(u) === k).length}대</option>`).join('');
   sel.value = state.useller;
-  const g = { sale: (u) => u.visible && u.status === 'sale', sold: (u) => u.visible && u.status === 'sold', hidden: (u) => !u.visible };
+  const g = { sale: (u) => !u.deleted_at && u.visible && u.status === 'sale', sold: (u) => !u.deleted_at && u.visible && u.status === 'sold', hidden: (u) => !u.deleted_at && !u.visible, deleted: (u) => !!u.deleted_at };
   const bySeller = (u) => !state.useller || sellerKey(u) === state.useller;
   $$('[data-ufc]').forEach((el) => { el.textContent = state.used.filter((u) => g[el.dataset.ufc](u) && bySeller(u)).length; });
   const list = state.used.filter((u) => g[state.uf](u) && bySeller(u));
   $('#usedRows').innerHTML = list.length ? list.map((u) => `
     <tr class="${u.visible ? '' : 'off'}">
       <td>${u.photos?.[0] ? `<img class="thumb" src="${esc(u.photos[0])}" alt="">` : '<span class="thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;color:#8A94A3">사진 없음</span>'}</td>
-      <td><b>${esc(u.title)}</b><br><small class="muted">${esc([ymText(u.year_month), u.mileage != null ? won(u.mileage) + 'km' : '', u.fuel, u.photos?.length ? `사진 ${u.photos.length}장` : ''].filter(Boolean).join(' · '))}</small>${u.encar_url ? `<br><a class="muted" style="font-size:12px" href="${esc(u.encar_url)}" target="_blank" rel="noopener">엔카 ↗</a>` : ''}${u.encar_id ? ' <span class="pill p-gray">자동</span>' : ''}${sellerOf(u) ? `<br><small class="seller-tag">판매자 ${esc(sellerOf(u).seller_name || sellerOf(u).seller_id)}${sellerOf(u).seller_name ? ` · ${esc(sellerOf(u).seller_id)}` : ''}</small>` : ''}</td>
+      <td><b>${esc(u.title)}</b><br><small class="muted">${esc([ymText(u.year_month), u.mileage != null ? won(u.mileage) + 'km' : '', u.fuel, u.photos?.length ? `사진 ${u.photos.length}장` : ''].filter(Boolean).join(' · '))}</small>${u.encar_url ? `<br><a class="muted" style="font-size:12px" href="${esc(u.encar_url)}" target="_blank" rel="noopener">엔카 ↗</a>` : ''}${u.encar_id ? ' <span class="pill p-gray">자동</span>' : ''}${sellerOf(u) ? `<br><small class="seller-tag">판매자 ${esc(sellerOf(u).seller_name || sellerOf(u).seller_id)}${sellerOf(u).seller_name ? ` · ${esc(sellerOf(u).seller_id)}` : ''}</small>` : ''}${whoLine(u)}${u.deleted_at ? `<br><small class="del-who">삭제 ${esc(u.deleted_by || '알 수 없음')} · ${fmtTime(u.deleted_at)}</small>` : ''}</td>
       <td class="price">${u.monthly_fee ? `월 ${won(u.monthly_fee)}만원` : '-'}</td>
       <td>${u.residual_month ? u.residual_month + '개월' : '-'}</td>
       <td>${u.status === 'sold' ? `<span class="pill p-bad">판매완료</span>${u.sold_at ? `<br><small class="muted">${fmtTime(u.sold_at)}</small>` : ''}` : '<span class="pill p-ok">판매중</span>'}</td>
       <td><button class="sw" type="button" role="switch" aria-checked="${u.visible}" aria-label="${esc(u.title)} 홈페이지 노출" data-uvis="${esc(u.id)}"></button></td>
-      <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm" type="button" data-uedit="${esc(u.id)}">수정</button><button class="btn btn-sm" type="button" data-ustat="${esc(u.id)}">${u.status === 'sold' ? '판매중으로' : '판매완료로'}</button><button class="btn btn-sm btn-danger" type="button" data-udel="${esc(u.id)}">삭제</button></div></td>
-    </tr>`).join('') : `<tr><td colspan="7" class="muted" style="padding:40px;text-align:center">${{ sale: '판매중인 매물이 없어요. 엔카 수집기 연결 후 새 매물이 자동으로 올라와요.', sold: '판매완료된 매물이 없어요.', hidden: '숨긴 매물이 없어요.' }[state.uf]}</td></tr>`;
+      <td>${u.deleted_at ? `<button class="btn btn-sm btn-accent" type="button" data-urestore="${esc(u.id)}">되살리기</button>` : `<div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm" type="button" data-uedit="${esc(u.id)}">수정</button><button class="btn btn-sm" type="button" data-ustat="${esc(u.id)}">${u.status === 'sold' ? '판매중으로' : '판매완료로'}</button><button class="btn btn-sm btn-danger" type="button" data-udel="${esc(u.id)}">삭제</button></div>`}</td>
+    </tr>`).join('') : `<tr><td colspan="7" class="muted" style="padding:40px;text-align:center">${{ sale: '판매중인 매물이 없어요. 엔카 수집기 연결 후 새 매물이 자동으로 올라와요.', sold: '판매완료된 매물이 없어요.', hidden: '숨긴 매물이 없어요.', deleted: '삭제된 매물이 없어요.' }[state.uf]}</td></tr>`;
 }
 $('#usedSeller').addEventListener('change', (e) => { state.useller = e.target.value; loadUsed().catch((err) => toast(err.message)); });
 $('#usedFilters').addEventListener('click', (e) => {
@@ -862,9 +870,10 @@ $('#usedFilters').addEventListener('click', (e) => {
 });
 $('#usedRows').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
-  const u = state.used.find((x) => x.id === (t.dataset.uvis || t.dataset.uedit || t.dataset.ustat || t.dataset.udel));
+  const u = state.used.find((x) => x.id === (t.dataset.uvis || t.dataset.uedit || t.dataset.ustat || t.dataset.udel || t.dataset.urestore));
   if (!u) return;
   try {
+    if (t.dataset.urestore) { await api.patchUsed(u.id, { deleted_at: null, deleted_by: '' }); toast('되살렸어요. 숨김 탭에서 노출을 켜면 홈페이지에 다시 나와요'); return loadUsed(); }
     if (t.dataset.uedit) return openUsed(u);
     if (t.dataset.uvis) { await api.patchUsed(u.id, { visible: !u.visible }); toast(u.visible ? '홈페이지에서 숨겼어요' : '홈페이지에 노출해요'); }
     if (t.dataset.ustat) { const st = u.status === 'sold' ? 'sale' : 'sold'; await api.patchUsed(u.id, { status: st, sold_at: st === 'sold' ? new Date().toISOString() : null }); toast(st === 'sold' ? '판매완료로 옮겼어요' : '판매중으로 되돌렸어요'); }
@@ -1574,76 +1583,3 @@ $('#anaBody').addEventListener('change', async (e) => {
   document.addEventListener('mousemove', (e) => { if (tip.hidden) return; tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
 })();
 
-
-/* ---------- 변경 기록 (개발자) ---------- */
-const LOG_TBL = { cars: '신차', used_cars: '중고렌트', leads: '상담', admins: '관리자 계정' };
-const LOG_ACT = { insert: ['등록', 'p-ok'], update: ['수정', 'p-skip'], delete: ['삭제', 'p-bad'] };
-const FIELD_KO = { brand: '브랜드', name: '이름', trim: '트림', category: '분류', monthly_price: '월 납입금', term_text: '계약 기간', deposit_text: '선수금', mileage_text: '주행거리', badge: '표시', body_type: '차 모양', featured: '메인 배너', visible: '노출', sort: '순서', instant: '즉시출고', stock: '대수', image_url: '사진', image_custom: '직접 고른 사진', price_table: '조건표', sk_info: 'SK 사양',
-  status: '진행 상태', status_at: '상태 바뀐 시각', assignee: '담당자', assignee_id: '담당자', perms: '메뉴 권한', role: '등급', memo: '이름', phone: '연락처', email: '아이디', assign_on: '자동 배정', assign_order: '배정 순서',
-  title: '제목', monthly_fee: '월 렌트료', photos: '사진', thumb: '대표 사진', contents: '소개글', one_line: '한 줄 소개', sold_at: '판매완료 시각', residual_month: '잔여 개월', deposit_price: '보증금', advance_price: '선납금' };
-state.logPage = 1;
-async function loadLog() {
-  const days = Number($('#logDays').value || 30);
-  $('#logRows').innerHTML = '<tr><td colspan="6" class="muted" style="padding:30px;text-align:center">불러오는 중…</td></tr>';
-  try { state.logs = await api.changeLog(new Date(Date.now() - days * 24 * HOUR).toISOString()); }
-  catch (err) { state.logs = []; $('#logRows').innerHTML = `<tr><td colspan="6" class="muted" style="padding:30px;text-align:center">${esc(err.message)}</td></tr>`; $('#logPager').innerHTML = ''; return; }
-  const who = [...new Set(state.logs.map((g) => g.actor_name || '알 수 없음'))].sort((a, b) => a.localeCompare(b, 'ko'));
-  const sel = $('#logWho'), cur = sel.value;
-  sel.innerHTML = '<option value="">누가: 전체</option>' + who.map((w) => `<option ${w === cur ? 'selected' : ''}>${esc(w)}</option>`).join('');
-  state.logPage = 1; renderLog();
-}
-function fmtVal(k, v) {
-  if (v == null || v === '') return '(없음)';
-  if (k === 'status') return STATUS[v] || v;
-  if (k === 'assignee_id' && state.staff) return state.staff.find((p) => p.user_id === v)?.name || String(v).slice(0, 8);
-  if (typeof v === 'boolean') return v ? '켬' : '끔';
-  if (k === 'perms' && Array.isArray(v)) return v.map((p) => PERM_NAME[p] || p).join(', ') || '(없음)';
-  if (typeof v === 'number' && /price|fee/.test(k)) return won(v) + (k === 'monthly_fee' ? '만원' : '원');
-  if (Array.isArray(v)) return `${v.length}개`;
-  if (typeof v === 'object') return '(바뀜)';
-  const t = String(v); return t.length > 60 ? t.slice(0, 60) + '…' : t;
-}
-function logRowsFiltered() {
-  const tb = $('#logTbl').value, ac = $('#logAct').value, wh = $('#logWho').value, hide = $('#logHideSort').checked, q = $('#logQ').value.trim().toLowerCase();
-  return (state.logs || []).filter((g) => (!tb || g.tbl === tb) && (!ac || g.action === ac) && (!wh || (g.actor_name || '알 수 없음') === wh)
-    && !(hide && g.action === 'update' && (g.changed || []).every((k) => k === 'sort'))
-    && (!q || (g.label || '').toLowerCase().includes(q)));
-}
-function renderLog() {
-  const all = logRowsFiltered(), per = 50, pages = Math.max(1, Math.ceil(all.length / per));
-  if (state.logPage > pages) state.logPage = pages;
-  const from = (state.logPage - 1) * per, list = all.slice(from, from + per);
-  $('#logCount').textContent = `${all.length}건`;
-  $('#logRows').innerHTML = list.length ? list.map((g) => {
-    const [an, ac] = LOG_ACT[g.action] || [g.action, 'p-gray'];
-    const keys = (g.changed || []).filter((k) => !/_at$/.test(k) || k === 'sold_at');
-    const what = g.action === 'update' ? keys.map((k) => FIELD_KO[k] || k).filter((v, i, a) => a.indexOf(v) === i).join(', ') : '';
-    const canRestore = g.action === 'delete' && ['cars', 'used_cars'].includes(g.tbl) && g.before;
-    return `<tr class="${g.action === 'delete' ? 'log-del' : ''}"><td style="white-space:nowrap">${fmtTime(g.at)}</td><td><b>${esc(g.actor_name || '알 수 없음')}</b></td><td>${LOG_TBL[g.tbl] || esc(g.tbl)}</td>
-      <td>${esc(g.label || '-')}</td><td><span class="pill ${ac}">${an}</span>${what ? `<br><small class="muted">${esc(what)}</small>` : ''}</td>
-      <td style="white-space:nowrap"><button class="btn btn-sm" type="button" data-logv="${g.id}">자세히</button>${canRestore ? ` <button class="btn btn-sm btn-accent" type="button" data-logr="${g.id}">되살리기</button>` : ''}</td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="muted" style="padding:40px;text-align:center">조건에 맞는 기록이 없어요.</td></tr>';
-  const btn = (pg, label, dis, cur) => `<button type="button" class="pg${cur ? ' cur' : ''}" data-lpg="${pg}" ${dis ? 'disabled' : ''}>${label}</button>`;
-  const p = state.logPage, lo = Math.max(1, Math.min(p - 2, pages - 4)), nums = []; for (let i = lo; i <= Math.min(pages, lo + 4); i++) nums.push(i);
-  $('#logPager').innerHTML = all.length ? `<span class="muted">${won(all.length)}건 중 ${from + 1}–${from + list.length}</span><span class="pg-nums">${btn(p - 1, '‹', p === 1)}${nums.map((i) => btn(i, i, false, i === p)).join('')}${btn(p + 1, '›', p === pages)}</span><span></span>` : '';
-}
-['#logTbl', '#logAct', '#logWho', '#logHideSort'].forEach((id) => $(id).addEventListener('change', () => { state.logPage = 1; renderLog(); }));
-$('#logQ').addEventListener('input', () => { state.logPage = 1; renderLog(); });
-$('#logDays').addEventListener('change', () => loadLog());
-$('#logPager').addEventListener('click', (e) => { const b = e.target.closest('[data-lpg]'); if (!b || b.disabled) return; state.logPage = Number(b.dataset.lpg); renderLog(); });
-$('#logRows').addEventListener('click', async (e) => {
-  const v = e.target.closest('[data-logv]'), r = e.target.closest('[data-logr]');
-  const g = (state.logs || []).find((x) => String(x.id) === (v || r)?.dataset.logv || String(x.id) === (v || r)?.dataset.logr); if (!g) return;
-  if (v) {
-    const o = g.before || {}, n = g.after || {};
-    const keys = g.action === 'update' ? (g.changed || []) : Object.keys(g.action === 'delete' ? o : n).filter((k) => !['id', 'created_at', 'updated_at'].includes(k));
-    $('#logDlgTitle').textContent = `${LOG_TBL[g.tbl] || g.tbl} ${LOG_ACT[g.action]?.[0] || g.action} · ${g.label || ''}`;
-    $('#logDlgBody').innerHTML = `<p class="muted" style="margin:0 0 10px">${fmtTime(g.at)} · ${esc(g.actor_name || '알 수 없음')}</p><table class="log-diff"><thead><tr><th>칸</th>${g.action !== 'insert' ? '<th>전</th>' : ''}${g.action !== 'delete' ? '<th>후</th>' : ''}</tr></thead><tbody>${keys.map((k) => `<tr><td>${esc(FIELD_KO[k] || k)}</td>${g.action !== 'insert' ? `<td>${esc(fmtVal(k, o[k]))}</td>` : ''}${g.action !== 'delete' ? `<td><b>${esc(fmtVal(k, n[k]))}</b></td>` : ''}</tr>`).join('') || '<tr><td colspan="3" class="muted">바뀐 내용이 없어요</td></tr>'}</tbody></table>`;
-    $('#logDlg').showModal(); return;
-  }
-  if (!confirm(`지운 "${g.label}"을(를) 지우기 전 내용 그대로 되살릴까요? 홈페이지에도 바로 다시 나와요.`)) return;
-  r.disabled = true;
-  try { const name = await api.restoreDeleted(g.id); toast(`${name || '차량'}을(를) 되살렸어요`); await loadLog(); }
-  catch (err) { r.disabled = false; toast('되살리기 실패: ' + err.message); }
-});
-$('#logDlgClose').addEventListener('click', () => $('#logDlg').close());

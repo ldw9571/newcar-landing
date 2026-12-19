@@ -266,3 +266,17 @@ body.is-dragging, body.is-dragging *{cursor:grabbing !important;user-select:none
 .ana-custom{display:inline-flex;align-items:center;gap:6px;margin-left:6px;padding:3px 6px;border-radius:9px;border:1px solid transparent;font-size:13px}
 .ana-custom input[type=date]{height:32px;border:1px solid #D9DEE5;border-radius:7px;padding:0 8px;font:inherit;background:#fff}
 .ana-custom.on{border-color:#E8501E;background:#FFF4EF}
+/* 상담 목록: 진행 상태 탭 + 페이지 */
+.lead-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid #E6E8EC;margin:4px 0 10px}
+.lead-tabs .lt{appearance:none;border:0;background:none;padding:10px 14px 9px;font:inherit;font-weight:600;color:#5B677A;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;border-radius:8px 8px 0 0}
+.lead-tabs .lt span{display:inline-block;min-width:22px;padding:1px 7px;margin-left:4px;border-radius:999px;background:#EEF1F5;color:#5B677A;font-size:12px;font-weight:700}
+.lead-tabs .lt:hover{background:#F6F7F9;color:#1F2733}
+.lead-tabs .lt[aria-selected="true"]{color:#E8501E;border-bottom-color:#E8501E}
+.lead-tabs .lt[aria-selected="true"] span{background:#E8501E;color:#fff}
+.lead-tabs .lt-new span{background:#FFE7DE;color:#C2410C}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 4px;font-size:13px}
+.pg-nums{display:flex;gap:4px}
+.pager .pg{min-width:34px;height:34px;border:1px solid #D9DEE5;background:#fff;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.pager .pg.cur{background:#1F2733;color:#fff;border-color:#1F2733}
+.pager .pg:disabled{opacity:.35;cursor:default}
+.pager select{height:30px;border:1px solid #D9DEE5;border-radius:7px;font:inherit}

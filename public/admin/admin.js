@@ -78,7 +78,12 @@ if (live) {
     },
     async docUrls(paths) { const r = must(await sb.storage.from('quote-docs').createSignedUrls(paths, 600)); return r.map((x) => x.signedUrl); },
     async updateLead(id, patch) { must(await sb.from('leads').update(patch).eq('id', id)); },
-    async leads(sinceIso) { return must(await sb.from('leads').select('*').gte('created_at', sinceIso).order('created_at', { ascending: false }).limit(1000)); },
+    async leads(sinceIso) { // 1000건이 넘어도 전부 (1000건씩 나눠 받음)
+      const out = []; for (let from = 0; ; from += 1000) {
+        const part = must(await sb.from('leads').select('*').gte('created_at', sinceIso).order('created_at', { ascending: false }).range(from, from + 999));
+        out.push(...part); if (part.length < 1000) return out;
+      }
+    },
     async settings() { return must(await sb.from('settings').select('*').eq('id', 1).single()); },
     async saveSettings(patch) { must(await sb.from('settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1)); }
   };
@@ -641,11 +646,27 @@ function leadDetail(l) {
   if (l.kind === 'self') return [d.term, d.deposit, d.mileage, d.monthly ? `월 ${won(d.monthly)}원` : ''].filter(Boolean).join(' · ');
   return '';
 }
+state.leadPage = 1; state.leadPer = 20;
+// 기간 · 담당자 · 진행 상태(탭)를 모두 건 목록 (화면·엑셀 공통)
+function leadFiltered() {
+  const since = rangeStart(state.range).toISOString(), af = state.asgFilter || '';
+  const byAsg = state.leads.filter((l) => l.created_at >= since && (!af || (af === '_none' ? !l.assignee_id && !l.assignee : l.assignee_id === af)));
+  return { byAsg, list: byAsg.filter((l) => !state.statusFilter || (l.status || 'new') === state.statusFilter) };
+}
 function renderLeads() {
   const since = rangeStart(state.range).toISOString();
   const af = state.asgFilter || '';
-  const list = state.leads.filter((l) => l.created_at >= since && (!state.statusFilter || (l.status || 'new') === state.statusFilter)
-    && (!af || (af === '_none' ? !l.assignee_id && !l.assignee : l.assignee_id === af)));
+  const { byAsg, list: all } = leadFiltered();
+  // 진행 상태 탭 (건수는 기간·담당자 기준)
+  const tabs = [['', '전체'], ...Object.entries(STATUS)];
+  $('#leadTabs').innerHTML = tabs.map(([k, v]) => { const n = k ? byAsg.filter((l) => (l.status || 'new') === k).length : byAsg.length;
+    return `<button type="button" role="tab" class="lt lt-${k || 'all'}" data-lst="${k}" aria-selected="${state.statusFilter === k}">${v} <span>${n}</span></button>`; }).join('');
+  // 페이지 나누기
+  const pages = Math.max(1, Math.ceil(all.length / state.leadPer));
+  if (state.leadPage > pages) state.leadPage = pages;
+  const from = (state.leadPage - 1) * state.leadPer;
+  const list = all.slice(from, from + state.leadPer);
+  paintPager(all.length, pages, from, list.length);
   const names = new Set(state.leads.map((l) => l.assignee).filter(Boolean)); if (state.myName) names.add(state.myName);
   $('#assigneeList').innerHTML = [...names].map((n) => `<option value="${esc(n)}">`).join('');
   // 담당자 고르기: 기간·진행 상태 기준으로 사람별 건수 표시
@@ -656,7 +677,7 @@ function renderLeads() {
     fsel.innerHTML = `<option value="">담당자 전체 (${base.length})</option><option value="_none">미배정 (${cnt('_none')})</option>` + state.staff.map((p) => `<option value="${esc(p.user_id)}">${esc(p.name)} (${cnt(p.user_id)})</option>`).join('');
     fsel.value = af;
   }
-  $('#leadCount').textContent = `${list.length}건`;
+  $('#leadCount').textContent = `${all.length}건`;
   $('#leadRows').innerHTML = list.length ? list.map((l) => {
     const [lab, cls] = SMS_LABEL[l.sms_status] || [l.sms_status, 'p-gray'];
     const [kn, kc] = KIND[l.kind || 'quote'] || KIND.quote;
@@ -724,7 +745,7 @@ $('#assignSave').addEventListener('click', async () => {
   try { await api.saveSettings(patch); Object.assign(state.settings, patch); toast(`자동 배정 ${patch.auto_assign ? '켜짐' : '꺼짐'} · 담당자 문자 ${patch.assign_sms ? '켜짐' : '꺼짐'}`); renderLeads(); }
   catch (err) { toast('저장 실패: ' + err.message); }
 });
-$('#leadAsgFilter').addEventListener('change', (e) => { state.asgFilter = e.target.value; renderLeads(); });
+$('#leadAsgFilter').addEventListener('change', (e) => { state.asgFilter = e.target.value; state.leadPage = 1; renderLeads(); });
 
 // 진행 상태·담당자 바꾸면 바로 저장 (계약으로 바꾸면 계약일이 자동으로 찍힘)
 $('#leadRows').addEventListener('change', async (e) => {
@@ -754,18 +775,36 @@ $('#leadRows').addEventListener('click', async (e) => {
   catch (err) { toast('보내지 못했어요: ' + err.message + (/function|schema cache/i.test(err.message) ? ' — Supabase에서 supabase/023_admin_create.sql을 먼저 실행해 주세요' : '')); }
   finally { b.disabled = false; }
 });
-$('#leadStatusFilter').addEventListener('change', (e) => { state.statusFilter = e.target.value; renderLeads(); });
+function paintPager(total, pages, from, n) {
+  const p = state.leadPage, box = $('#leadPager');
+  if (!total) { box.innerHTML = ''; return; }
+  const nums = []; const lo = Math.max(1, p - 2), hi = Math.min(pages, lo + 4);
+  for (let i = Math.max(1, hi - 4); i <= hi; i++) nums.push(i);
+  const btn = (pg, label, dis, cur) => `<button type="button" class="pg${cur ? ' cur' : ''}" data-pg="${pg}" ${dis ? 'disabled' : ''} ${cur ? 'aria-current="page"' : ''}>${label}</button>`;
+  box.innerHTML = `<span class="muted">${won(total)}건 중 ${from + 1}–${from + n}</span>
+    <span class="pg-nums">${btn(1, '«', p === 1)}${btn(p - 1, '‹', p === 1)}${nums.map((i) => btn(i, i, false, i === p)).join('')}${btn(p + 1, '›', p === pages)}${btn(pages, '»', p === pages)}</span>
+    <label class="muted">한 페이지 <select id="leadPer">${[20, 50, 100].map((k) => `<option ${k === state.leadPer ? 'selected' : ''}>${k}</option>`).join('')}</select>건</label>`;
+}
+$('#leadPager').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (!b || b.disabled) return; state.leadPage = Number(b.dataset.pg); renderLeads(); $('#leadTabs').scrollIntoView({ block: 'nearest' }); });
+$('#leadPager').addEventListener('change', (e) => { if (e.target.id !== 'leadPer') return; state.leadPer = Number(e.target.value); state.leadPage = 1; renderLeads(); });
+$('#leadTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-lst]'); if (!b) return; state.statusFilter = b.dataset.lst; state.leadPage = 1; renderLeads(); });
 $('#leadFilters').addEventListener('click', (e) => {
   const b = e.target.closest('[data-range]'); if (!b) return;
-  state.range = b.dataset.range; $$('#leadFilters button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); renderLeads();
+  state.range = b.dataset.range; state.leadPage = 1; $$('#leadFilters button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); renderLeads();
 });
 $('#csv').addEventListener('click', () => {
-  const since = rangeStart(state.range).toISOString();
+  // 화면에 건 조건(기간·담당자·진행 상태) 그대로, 페이지와 상관없이 전부
+  const { list } = leadFiltered();
+  if (!list.length) return toast('받을 상담이 없어요. 조건을 바꿔 보세요');
   const rows = [['신청시각', '종류', '이름', '연락처', '구분', '희망차종', '조건', '문의내용', '진행', '담당', '계약일', '유입', '키워드', '문자']].concat(
-    state.leads.filter((l) => l.created_at >= since).map((l) => [fmtTime(l.created_at), (KIND[l.kind || 'quote'] || KIND.quote)[0], l.name, fmtPhone(l.phone), l.customer_type, l.car_name, leadDetail(l), l.memo, STATUS[l.status || 'new'], l.assignee, l.contracted_at ? fmtTime(l.contracted_at) : '', SRC_NAME[l.source] || l.source || '', l.keyword || '', (SMS_LABEL[l.sms_status] || [l.sms_status])[0]]));
+    list.map((l) => [fmtTime(l.created_at), (KIND[l.kind || 'quote'] || KIND.quote)[0], l.name, fmtPhone(l.phone), l.customer_type, l.car_name, leadDetail(l), l.memo, STATUS[l.status || 'new'], l.assignee, l.contracted_at ? fmtTime(l.contracted_at) : '', SRC_NAME[l.source] || l.source || '', l.keyword || '', (SMS_LABEL[l.sms_status] || [l.sms_status])[0]]));
   const csv = '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `상담목록_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  const rn = { all: '전체기간', today: '오늘', week: '최근7일', month: '이번달' }[state.range] || '';
+  const sel = $('#leadAsgFilter'); const who = state.asgFilter ? (sel.selectedOptions[0]?.textContent || '').replace(/\s*\(\d+\)$/, '') : '';
+  const parts = ['상담목록', rn, who, state.statusFilter ? STATUS[state.statusFilter] : '', new Date(Date.now() + 9 * HOUR).toISOString().slice(0, 10)].filter(Boolean);
+  a.download = parts.join('_').replace(/[^\p{L}\p{N} ._-]/gu, '') + '.csv'; a.click();
+  toast(`${list.length}건을 엑셀(CSV)로 받았어요`);
 });
 async function refreshTodayCount() {
   try {

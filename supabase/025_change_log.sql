@@ -60,6 +60,8 @@ begin
       from jsonb_object_keys(n) k
      where k not in ('updated_at') and (o -> k) is distinct from (n -> k);
     if cardinality(keys) = 0 then return null; end if;
+    -- 수정은 바뀐 칸만 전/후로 저장 (줄 전체를 매번 복사하지 않아 가볍게)
+    select jsonb_object_agg(k, o -> k), jsonb_object_agg(k, n -> k) into o, n from unnest(keys) k;
   end if;
 
   if tg_table_name = 'leads' then

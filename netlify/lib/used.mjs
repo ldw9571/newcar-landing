@@ -155,6 +155,21 @@ export async function handleUsedSync(body, token, deps) {
     return { status: 200, body: { ok: true, shown, total: ids.length } };
   }
 
+  // 연동 점검 결과 저장 (홈서버가 30분마다): 판매자별 숫자, 목록에 없는 판매자 줄은 지움
+  if (body.action === 'report') {
+    const n = (v) => Math.max(0, Math.min(100000, Number.parseInt(v, 10) || 0));
+    const ids = (v) => (Array.isArray(v) ? v.map(String).filter((x) => ID.test(x)).slice(0, 200) : []);
+    const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 100).map((r) => ({
+      seller_id: clean(r.seller_id, 40), seller_name: clean(r.seller_name, 40), checked_at: r.checked_at || null,
+      encar: n(r.encar), sale: n(r.sale), skip_rent: n(r.skip_rent), skip_new: n(r.skip_new), dup: n(r.dup), pending: n(r.pending), error: n(r.error),
+      missing: r.missing == null ? null : n(r.missing), sold_total: n(r.sold_total),
+      missing_ids: ids(r.missing_ids), pending_ids: ids(r.pending_ids), error_ids: ids(r.error_ids), updated_at: now
+    })).filter((r) => r.seller_id);
+    if (!rows.length) return { status: 400, body: { ok: false, error: 'rows' } };
+    await deps.db.saveReport(rows);
+    return { status: 200, body: { ok: true, saved: rows.length } };
+  }
+
   const encarId = String(body.encar_id ?? body.car?.encar_id ?? '');
   if (!ID.test(encarId)) return { status: 400, body: { ok: false, error: 'encar_id' } };
 

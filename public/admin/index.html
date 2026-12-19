@@ -121,6 +121,7 @@
     <!-- 중고렌트 -->
     <section data-section="used" class="hidden">
       <div class="head"><div><h1>중고렌트</h1><p>엔카 수집기가 형님 매물을 자동으로 올리고, 엔카에서 판매가 끝나면 판매완료로 옮겨요. 여기서 숨기거나 직접 고칠 수 있어요.</p></div><button class="btn btn-accent" type="button" id="newUsed">＋ 직접 등록</button></div>
+      <div class="panel sync-rep hidden" id="syncRep"></div>
       <div class="filters" id="usedFilters" role="group" aria-label="상태"><button class="btn btn-sm" type="button" aria-pressed="true" data-uf="sale">판매중 <span data-ufc="sale"></span></button><button class="btn btn-sm" type="button" aria-pressed="false" data-uf="sold">판매완료 <span data-ufc="sold"></span></button><button class="btn btn-sm" type="button" aria-pressed="false" data-uf="hidden">숨김 <span data-ufc="hidden"></span></button><button class="btn btn-sm" type="button" aria-pressed="false" data-uf="deleted">삭제됨 <span data-ufc="deleted"></span></button><select id="usedSeller" class="seller-sel" aria-label="판매자"><option value="">전체 판매자</option></select></div>
       <div class="cars-layout">
         <div class="panel tbl-wrap"><table><thead><tr><th>사진</th><th>차량</th><th>월 납입금</th><th>남은 기간</th><th>상태</th><th>노출</th><th></th></tr></thead><tbody id="usedRows"></tbody></table></div>

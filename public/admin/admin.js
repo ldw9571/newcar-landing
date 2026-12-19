@@ -63,6 +63,7 @@ if (live) {
     async visits(sinceDay) { const r = await sb.from('visit_daily').select('*').gte('day', sinceDay).limit(20000); if (r.error) throw new Error(r.error.message); return r.data; },
     async costs() { const r = await sb.from('monthly_costs').select('*'); return r.error ? null : r.data; },
     async saveCost(month, ad_cost) { must(await sb.from('monthly_costs').upsert({ month, ad_cost, updated_at: new Date().toISOString() })); },
+    async syncReport() { const r = await sb.from('sync_report').select('*').order('seller_name'); return r.error ? null : r.data; },
     async usedSellers() { const r = await sb.from('used_car_sellers').select('encar_id,seller_id,seller_name').limit(5000); return r.error ? [] : r.data; },
     async saveUsed(row) {
       row.updated_at = new Date().toISOString();
@@ -136,6 +137,10 @@ if (live) {
     async upload(file) { return URL.createObjectURL(file); },
     async usedList() { return [...mem.used]; },
     async usedSellers() { return []; },
+    async syncReport() { const at = new Date(Date.now() - 12 * 60e3).toISOString();
+      return [{ seller_id: 'cmj10243', seller_name: '최문정', checked_at: at, encar: 64, sale: 51, skip_rent: 9, skip_new: 2, dup: 1, pending: 1, error: 0, missing: 0, sold_total: 38, missing_ids: [], pending_ids: ['41234567'], error_ids: [] },
+        { seller_id: 'ehfql2005', seller_name: '조호정', checked_at: at, encar: 30, sale: 26, skip_rent: 3, skip_new: 0, dup: 1, pending: 0, error: 0, missing: 0, sold_total: 12, missing_ids: [], pending_ids: [], error_ids: [] },
+        { seller_id: 'zxc9023', seller_name: '종화', checked_at: at, encar: 18, sale: 15, skip_rent: 2, skip_new: 0, dup: 0, pending: 0, error: 0, missing: 1, sold_total: 7, missing_ids: ['41299999'], pending_ids: [], error_ids: [] }]; },
     async leadsAll(since) { return demoAna().leads.filter((l) => l.created_at >= since); },
     async visits(sinceDay) { return demoAna().visits.filter((v) => v.day >= sinceDay); },
     async costs() { return demoAna().costs; },
@@ -841,6 +846,7 @@ const sellerOf = (u) => (u.encar_id && state.usedSellers?.[u.encar_id]) || null;
 const sellerKey = (u) => { const s = sellerOf(u); return s ? s.seller_id || s.seller_name : (u.encar_id ? '?' : 'manual'); };
 async function loadUsed() {
   const [used, sellers] = await Promise.all([api.usedList(), api.usedSellers()]);
+  api.syncReport().then(renderSyncRep).catch(() => renderSyncRep(null));
   state.used = used; state.usedSellers = Object.fromEntries(sellers.map((x) => [x.encar_id, x]));
   // 판매자 고르기 (관리자만 보임)
   const names = {}; state.used.forEach((u) => { const s = sellerOf(u); const k = sellerKey(u); names[k] = s ? (s.seller_name ? `${s.seller_name} (${s.seller_id})` : s.seller_id) : k === 'manual' ? '직접 등록' : '판매자 미확인'; });
@@ -1583,3 +1589,34 @@ $('#anaBody').addEventListener('change', async (e) => {
   document.addEventListener('mousemove', (e) => { if (tip.hidden) return; tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
 })();
 
+
+
+/* ---------- 엔카 연동 점검 (홈서버가 30분마다 보냄, 중고렌트 화면 위) ---------- */
+function renderSyncRep(rows) {
+  const box = $('#syncRep');
+  if (!rows || !rows.length) { box.classList.add('hidden'); return; }
+  const sum = (k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  const miss = rows.some((r) => r.missing == null) ? null : sum('missing');
+  const last = rows.map((r) => r.checked_at).filter(Boolean).sort().at(-1);
+  const stale = last && Date.now() - Date.parse(last) > 2 * HOUR;
+  const bad = sum('pending') + sum('error') + (miss || 0);
+  const encarLink = (id) => `<a href="https://fem.encar.com/cars/detail/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
+  const chip = (k, v, cls = '') => `<span class="sr-chip ${cls}">${k} <b>${won(v)}</b></span>`;
+  box.innerHTML = `<div class="sr-head">
+      <div><b>엔카 연동 점검</b> <span class="pill ${stale ? 'p-bad' : bad ? 'p-skip' : 'p-ok'}">${stale ? '확인 멈춤' : bad ? '확인 필요' : '정상'}</span>
+        <small class="muted">홈서버가 30분마다 엔카와 맞춰 봐요 · 마지막 확인 ${last ? fmtTime(last) : '-'}${stale ? ' · <b class="bad-num">2시간 넘게 확인이 없어요. 홈서버를 확인해 주세요</b>' : ''}</small></div>
+      <button class="btn btn-sm" type="button" id="srToggle" aria-expanded="false">판매자별 보기</button></div>
+    <div class="sr-sum">${chip('엔카 판매중', sum('encar'))}<span class="sr-arrow">→</span>${chip('홈페이지 올림', sum('sale'), 'ok')}
+      ${chip('일반 판매(월 납입금 없음)', sum('skip_rent'))}${chip('신차 매물', sum('skip_new'))}${chip('차량번호 중복', sum('dup'))}
+      ${sum('pending') ? chip('올릴 차례', sum('pending'), 'warn') : ''}${sum('error') ? chip('올리기 실패', sum('error'), 'bad') : ''}
+      ${miss == null ? '' : chip('홈페이지에 안 보임', miss, miss ? 'bad' : '')}</div>
+    <div class="sr-detail hidden" id="srDetail"><div class="tbl-wrap"><table class="sr-tbl"><thead><tr><th>판매자</th><th>엔카 판매중</th><th>홈페이지 올림</th><th>일반 판매</th><th>신차</th><th>중복</th><th>대기</th><th>실패</th><th>안 보임</th><th>판매완료 누적</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td><b>${esc(r.seller_name || r.seller_id)}</b><br><small class="muted">${esc(r.seller_id)}</small></td><td class="n">${r.encar}</td><td class="n"><b>${r.sale}</b></td><td class="n">${r.skip_rent}</td><td class="n">${r.skip_new}</td><td class="n">${r.dup}</td>
+        <td class="n">${r.pending ? `<span class="warn-num" title="${esc((r.pending_ids || []).join(', '))}">${r.pending}</span>` : 0}</td>
+        <td class="n">${r.error ? `<span class="bad-num">${r.error}</span><br><small>${(r.error_ids || []).slice(0, 3).map(encarLink).join(' ')}</small>` : 0}</td>
+        <td class="n">${r.missing == null ? '-' : r.missing ? `<span class="bad-num">${r.missing}</span><br><small>${(r.missing_ids || []).slice(0, 3).map(encarLink).join(' ')}</small>` : 0}</td><td class="n">${r.sold_total}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted sr-help">엔카 판매중 = 홈페이지 올림 + 일반 판매 + 신차 + 중복 + 대기 + 실패. <b>대기</b>는 30분마다 몇 대씩 올라가는 중인 차, <b>안 보임</b>은 올렸는데 홈페이지에 판매중으로 안 보이는 차예요(여기서 숨김·판매완료·삭제했다면 정상). 번호를 누르면 엔카 매물이 열려요.</p></div>`;
+  box.classList.remove('hidden');
+  $('#srToggle').onclick = (e) => { const d = $('#srDetail'); d.classList.toggle('hidden'); e.target.setAttribute('aria-expanded', String(!d.classList.contains('hidden'))); e.target.textContent = d.classList.contains('hidden') ? '판매자별 보기' : '접기'; };
+}

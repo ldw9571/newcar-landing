@@ -283,3 +283,20 @@ body.is-dragging, body.is-dragging *{cursor:grabbing !important;user-select:none
 /* 누가 등록·수정·삭제 */
 small.who{color:#8A94A3;font-size:11.5px}
 small.del-who{color:#C2410C;font-size:12px;font-weight:600}
+/* 엔카 연동 점검 */
+.sync-rep{padding:14px 16px;margin-bottom:12px}
+.sr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.sr-head small{display:block;margin-top:3px}
+.sr-sum{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.sr-chip{display:inline-flex;gap:5px;align-items:center;padding:5px 10px;border-radius:999px;background:#F1F3F6;font-size:13px;color:#3A4656}
+.sr-chip b{font-size:14px;color:#1F2733}
+.sr-chip.ok{background:#E8F5E9}.sr-chip.ok b{color:#1B7A35}
+.sr-chip.warn{background:#FFF4DB}.sr-chip.bad{background:#FFEBEE}.sr-chip.bad b{color:#C62828}
+.sr-arrow{color:#8A94A3;font-weight:700}
+.sr-detail{margin-top:12px}
+.sr-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.sr-tbl th,.sr-tbl td{padding:7px 8px;border-bottom:1px solid #EEF1F5;text-align:left}
+.sr-tbl td.n{text-align:right}
+.sr-help{font-size:12px;margin:8px 0 0}
+.warn-num{color:#B45309;font-weight:700}
+.sr-tbl th:not(:first-child){text-align:right}

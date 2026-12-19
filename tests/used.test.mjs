@@ -204,3 +204,12 @@ test('check: 홈서버가 올린 차 중 홈페이지에 판매중으로 보이�
   const out = await handleUsedSync({ action: 'check', encar_ids: ['41000001', '41000002', '41000003', '41000004', 'bad'] }, T, { token: T, now: () => 0, db });
   assert.equal(out.status, 200); assert.deepEqual(out.body.shown, ['41000001']); assert.equal(out.body.total, 4);
 });
+
+test('report: 판매자별 연동 점검 숫자 저장', async () => {
+  const { handleUsedSync } = await import('../netlify/lib/used.mjs');
+  const T = 'tk-0123456789abcdef'; let saved = null;
+  const db = { saveReport: async (rows) => { saved = rows; } };
+  const out = await handleUsedSync({ action: 'report', rows: [{ seller_id: 'cmj10243', seller_name: '최문정', encar: 10, sale: 7, skip_rent: '2', dup: 1, missing: null, missing_ids: ['41000001', 'x'] }, { seller_id: '' }] }, T, { token: T, now: () => 0, db });
+  assert.equal(out.status, 200); assert.equal(saved.length, 1);
+  assert.equal(saved[0].skip_rent, 2); assert.equal(saved[0].missing, null); assert.deepEqual(saved[0].missing_ids, ['41000001']);
+});

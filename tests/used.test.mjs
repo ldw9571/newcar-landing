@@ -196,3 +196,11 @@ test('skInfo: 인수형 조건은 빼고 선택형만', async () => {
   const i = skInfo({ conditions: [{ name: '반납조건', options: ['계약 종료 후 선택', '계약 종료 후 인수'] }, { name: '인수만', options: ['인수'] }] }, 'MP0000000001');
   assert.deepEqual(i.conditions, [{ name: '반납조건', options: ['계약 종료 후 선택'] }]);
 });
+
+test('check: 홈서버가 올린 차 중 홈페이지에 판매중으로 보이는 것', async () => {
+  const { handleUsedSync } = await import('../netlify/lib/used.mjs');
+  const T = 'tk-0123456789abcdef';
+  const db = { checkUsed: async (ids) => [{ encar_id: '41000001', status: 'sale', visible: true, deleted_at: null }, { encar_id: '41000002', status: 'sold', visible: true }, { encar_id: '41000003', status: 'sale', visible: true, deleted_at: '2026-12-20' }].filter((r) => ids.includes(r.encar_id)) };
+  const out = await handleUsedSync({ action: 'check', encar_ids: ['41000001', '41000002', '41000003', '41000004', 'bad'] }, T, { token: T, now: () => 0, db });
+  assert.equal(out.status, 200); assert.deepEqual(out.body.shown, ['41000001']); assert.equal(out.body.total, 4);
+});

@@ -146,6 +146,15 @@ export async function handleUsedSync(body, token, deps) {
       no_photo: seen.filter((r) => !r.image_url && !custom.has(r.sk_prod_id)).length } };
   }
 
+  // 연동 점검: 홈서버가 올렸다고 적어둔 엔카 번호 중 홈페이지에 판매중으로 보이는 것
+  if (body.action === 'check') {
+    const ids = [...new Set((Array.isArray(body.encar_ids) ? body.encar_ids : []).map(String).filter((x) => ID.test(x)))].slice(0, 5000);
+    if (!ids.length) return { status: 200, body: { ok: true, shown: [] } };
+    const rows = await deps.db.checkUsed(ids);
+    const shown = rows.filter((r) => r.status === 'sale' && r.visible && !r.deleted_at).map((r) => r.encar_id);
+    return { status: 200, body: { ok: true, shown, total: ids.length } };
+  }
+
   const encarId = String(body.encar_id ?? body.car?.encar_id ?? '');
   if (!ID.test(encarId)) return { status: 400, body: { ok: false, error: 'encar_id' } };
 

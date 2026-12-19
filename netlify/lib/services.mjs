@@ -69,6 +69,15 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
       await req(`used_cars?encar_id=eq.${q(encarId)}`, { method: 'PATCH', body: JSON.stringify(patch) });
     },
     // SK 다이렉트 즉시출고 (홈서버 연동)
+    async checkUsed(ids) { // 200개씩 나눠서 (주소 길이 제한)
+      const out = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        const part = ids.slice(i, i + 200);
+        const r = await req(`used_cars?select=encar_id,status,visible,deleted_at&encar_id=in.(${part.map(q).join(',')})`);
+        out.push(...(await r.json()));
+      }
+      return out;
+    },
     async listNc() {
       const r = await req('cars?select=sk_prod_id,visible,image_custom&sk_prod_id=not.is.null&limit=2000');
       return r.json();

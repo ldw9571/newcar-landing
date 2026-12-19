@@ -154,6 +154,9 @@ test('nc_sync: SK 빠른배송 목록 → 즉시출고 추가·갱신·숨김', 
   const tesla = up.find((r) => r.sk_prod_id === 'MP0000000009');
   assert.equal(tesla.category, '전기'); assert.equal(tesla.body_type, 'sedan'); assert.equal(tesla.instant, true);
   assert.equal(up.find((r) => r.name === '그랜저').category, '국산');
+  // 이미 있던 차는 관리자가 정한 순서를 덮어쓰지 않고, 새 차만 맨 뒤 순서
+  assert.equal('sort' in up.find((r) => r.sk_prod_id === 'MP0000000001'), false);
+  assert.equal(tesla.sort, 10000);
   assert.equal(ncRow({ prod_id: 'MP1', model: 'x', monthly: 5 }), null);
   assert.equal(ncRow({ ...it('MP0000000010', '모닝'), image: 'https://evil.com/a.png' }).image_url, null);
   assert.ok(ncRow({ ...it('MP0000000011', '셀토스'), image: 'https://file.carisyou.com/upload/a.png' }).image_url);

@@ -123,12 +123,17 @@ export async function handleUsedSync(body, token, deps) {
     const had = new Set(before.filter((c) => c.visible).map((c) => c.sk_prod_id));
     const known = new Set(before.map((c) => c.sk_prod_id));
     const custom = new Set(before.filter((c) => c.image_custom).map((c) => c.sk_prod_id));
-    const stamp = (r) => ({ ...r, updated_at: now });
+    // 새 차는 목록 맨 뒤에, 이미 있는 차는 관리자가 정한 순서(sort)를 건드리지 않음
+    const stamp = (r) => { const { sort, ...rest } = r; return known.has(r.sk_prod_id) ? { ...rest, updated_at: now } : { ...rest, sort: 10000, updated_at: now }; };
     // 직접 올린 사진이 있는 차는 사진만 빼고 맞춤
     const plain = seen.filter((r) => !custom.has(r.sk_prod_id)).map(stamp);
     const mine = seen.filter((r) => custom.has(r.sk_prod_id)).map((r) => { const { image_url, ...rest } = r; return stamp(rest); });
-    if (plain.length) await deps.db.upsertNc(plain);
-    if (mine.length) await deps.db.upsertNc(mine);
+    // 한 번에 보내는 줄은 칸 구성이 같아야 해서(sort 있음/없음) 나눠서 보냄
+    for (const group of [plain, mine]) {
+      const fresh = group.filter((r) => 'sort' in r), old = group.filter((r) => !('sort' in r));
+      if (fresh.length) await deps.db.upsertNc(fresh);
+      if (old.length) await deps.db.upsertNc(old);
+    }
     const ids = new Set(seen.map((r) => r.sk_prod_id));
     const gone = before.filter((c) => c.visible && !ids.has(c.sk_prod_id)).map((c) => c.sk_prod_id);
     // 갑자기 절반 넘게 사라지면 SK 쪽 문제일 수 있어 내리지 않음

@@ -252,11 +252,15 @@ function renderCars() {
   const pill = $('#noPhotoPill'); pill.classList.toggle('hidden', !np); pill.textContent = `사진 없는 차 ${np}대`;
   const shown = state.cars.map((c, i) => [c, i]).filter(([c]) => mode === 'all' || (mode === 'manual' && c.source !== 'skdirect') || (mode === 'sk' && c.source === 'skdirect') || (mode === 'nophoto' && noPhoto(c)));
   $('#carCount').textContent = `${shown.length}대` + (mode !== 'all' ? ` / 전체 ${state.cars.length}대` : '');
-  if (!state.cars.length) { rows.innerHTML = '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">등록된 차량이 없습니다. 오른쪽 위 [＋ 차량 등록]을 눌러 주세요.</td></tr>'; return; }
-  if (!shown.length) { rows.innerHTML = '<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">해당하는 차량이 없어요.</td></tr>'; return; }
+  if (!state.carSel) state.carSel = new Set();
+  for (const id of [...state.carSel]) if (!state.cars.some((c) => c.id === id)) state.carSel.delete(id);
+  paintCarMove(shown);
+  if (!state.cars.length) { rows.innerHTML = '<tr><td colspan="9" class="muted" style="padding:40px;text-align:center">등록된 차량이 없습니다. 오른쪽 위 [＋ 차량 등록]을 눌러 주세요.</td></tr>'; return; }
+  if (!shown.length) { rows.innerHTML = '<tr><td colspan="9" class="muted" style="padding:40px;text-align:center">해당하는 차량이 없어요.</td></tr>'; return; }
   const canMove = mode === 'all';
   rows.innerHTML = shown.map(([c, i]) => `
-    <tr class="${c.visible ? '' : 'off'}">
+    <tr class="${c.visible ? '' : 'off'}${state.carSel.has(c.id) ? ' sel' : ''}">
+      <td><input type="checkbox" data-sel="${esc(c.id)}" ${state.carSel.has(c.id) ? 'checked' : ''} aria-label="${esc(c.name)} 선택"></td>
       <td style="white-space:nowrap">${canMove ? `<button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button>` : ''}</td>
       <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : `<span class="thumb${noPhoto(c) ? ' thumb-miss' : ''}" style="display:flex;align-items:center;justify-content:center;font-size:11px">사진 없음</span>`}</td>
       <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}${c.image_custom ? ' <span class="pill p-ok">내 사진</span>' : ''}<br><small class="muted">${esc(c.source === 'skdirect' ? c.trim : [c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
@@ -267,6 +271,42 @@ function renderCars() {
       <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm${noPhoto(c) ? ' btn-accent' : ''}" type="button" data-edit="${esc(c.id)}">${noPhoto(c) ? '사진 넣기' : '수정'}</button> <button class="btn btn-sm btn-danger" type="button" data-del="${esc(c.id)}">삭제</button></div></td>
     </tr>`).join('');
 }
+function paintCarMove(shown) {
+  const n = state.carSel.size;
+  $('#carMove').classList.toggle('hidden', !n);
+  $('#carSelCnt').textContent = `${n}대 선택`;
+  const all = $('#carSelAll'); const vis = (shown || []).map(([c]) => c.id);
+  all.checked = vis.length > 0 && vis.every((id) => state.carSel.has(id));
+  all.indeterminate = !all.checked && vis.some((id) => state.carSel.has(id));
+}
+// 순서를 10, 20, 30… 으로 다시 매기고 바뀐 차만 저장
+async function saveOrder(list) {
+  await Promise.all(list.map((c, k) => (c.sort !== (k + 1) * 10 ? api.patchCar(c.id, { sort: (k + 1) * 10 }) : null)));
+}
+$('#carRows').addEventListener('change', (e) => {
+  const b = e.target.closest('[data-sel]'); if (!b) return;
+  b.checked ? state.carSel.add(b.dataset.sel) : state.carSel.delete(b.dataset.sel);
+  b.closest('tr').classList.toggle('sel', b.checked);
+  const mode = $('#carShow').value;
+  paintCarMove(state.cars.map((c, i) => [c, i]).filter(([c]) => mode === 'all' || (mode === 'manual' && c.source !== 'skdirect') || (mode === 'sk' && c.source === 'skdirect') || (mode === 'nophoto' && noPhoto(c))));
+});
+$('#carSelAll').addEventListener('change', (e) => {
+  const mode = $('#carShow').value;
+  state.cars.filter((c) => mode === 'all' || (mode === 'manual' && c.source !== 'skdirect') || (mode === 'sk' && c.source === 'skdirect') || (mode === 'nophoto' && noPhoto(c)))
+    .forEach((c) => (e.target.checked ? state.carSel.add(c.id) : state.carSel.delete(c.id)));
+  renderCars();
+});
+$('#carMove').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-move]'); if (!b) return;
+  if (b.dataset.move === 'clear') { state.carSel.clear(); return renderCars(); }
+  const picked = state.cars.filter((c) => state.carSel.has(c.id)); // 지금 순서 그대로 묶어서 이동
+  const rest = state.cars.filter((c) => !state.carSel.has(c.id));
+  try {
+    await saveOrder(b.dataset.move === 'top' ? [...picked, ...rest] : [...rest, ...picked]);
+    toast(`${picked.length}대를 맨 ${b.dataset.move === 'top' ? '위' : '아래'}로 옮겼어요`);
+    state.carSel.clear(); await loadCars();
+  } catch (err) { toast('저장 실패: ' + err.message); }
+});
 $('#carShow').addEventListener('change', renderCars);
 $('#noPhotoPill').addEventListener('click', () => { $('#carShow').value = 'nophoto'; renderCars(); });
 $('#noPhotoPill').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#carShow').value = 'nophoto'; renderCars(); } });
@@ -280,7 +320,7 @@ $('#carRows').addEventListener('click', async (e) => {
     else if (t.dataset.up || t.dataset.down) {
       const i = Number(t.dataset.up ?? t.dataset.down); const j = t.dataset.up ? i - 1 : i + 1;
       const list = [...state.cars]; [list[i], list[j]] = [list[j], list[i]];
-      await Promise.all(list.map((c, k) => (c.sort !== (k + 1) * 10 ? api.patchCar(c.id, { sort: (k + 1) * 10 }) : null)));
+      await saveOrder(list);
     }
     await loadCars();
   } catch (err) { toast('저장 실패: ' + err.message); }

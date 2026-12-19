@@ -57,8 +57,9 @@
             <label class="pchk">보기 <select id="carShow"><option value="all">전체</option><option value="manual">직접 등록한 차</option><option value="sk">SK 연동 차</option><option value="nophoto">사진 없는 차</option></select></label>
             <span class="pill p-bad hidden" id="noPhotoPill" role="button" tabindex="0"></span>
             <small class="muted" id="carCount"></small>
+            <span class="car-move hidden" id="carMove"><b id="carSelCnt"></b> <button class="btn btn-sm btn-accent" type="button" data-move="top">↑ 맨 위로</button> <button class="btn btn-sm" type="button" data-move="bottom">↓ 맨 아래로</button> <button class="btn btn-sm" type="button" data-move="clear">선택 해제</button></span>
           </div>
-          <table><thead><tr><th>순서</th><th>사진</th><th>차량</th><th>분류</th><th>월 납입금</th><th>표시</th><th>노출</th><th></th></tr></thead><tbody id="carRows"></tbody></table>
+          <table><thead><tr><th style="width:28px"><input type="checkbox" id="carSelAll" aria-label="보이는 차 모두 선택"></th><th>순서</th><th>사진</th><th>차량</th><th>분류</th><th>월 납입금</th><th>표시</th><th>노출</th><th></th></tr></thead><tbody id="carRows"></tbody></table>
         </div>
         <form class="panel editor hidden" id="carForm">
           <h2 id="carFormTitle">차량 등록</h2>

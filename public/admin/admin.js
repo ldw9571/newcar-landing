@@ -1603,11 +1603,12 @@ function renderSyncRep(rows) {
   const last = rows.map((r) => r.checked_at).filter(Boolean).sort().at(-1);
   const stale = last && Date.now() - Date.parse(last) > 2 * HOUR;
   const bad = sum('pending') + sum('error') + (miss || 0);
+  const fresh = !last; // 홈서버를 켠 뒤 아직 엔카를 한 바퀴 확인하기 전
   const encarLink = (id) => `<a href="https://fem.encar.com/cars/detail/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
   const chip = (k, v, cls = '') => `<span class="sr-chip ${cls}">${k} <b>${won(v)}</b></span>`;
   box.innerHTML = `<div class="sr-head">
-      <div><b>엔카 연동 점검</b> <span class="pill ${stale ? 'p-bad' : bad ? 'p-skip' : 'p-ok'}">${stale ? '확인 멈춤' : bad ? '확인 필요' : '정상'}</span>
-        <small class="muted">홈서버가 30분마다 엔카와 맞춰 봐요 · 마지막 확인 ${last ? fmtTime(last) : '-'}${stale ? ' · <b class="bad-num">2시간 넘게 확인이 없어요. 홈서버를 확인해 주세요</b>' : ''}</small></div>
+      <div><b>엔카 연동 점검</b> <span class="pill ${fresh ? 'p-gray' : stale ? 'p-bad' : bad ? 'p-skip' : 'p-ok'}">${fresh ? '확인 전' : stale ? '확인 멈춤' : bad ? '확인 필요' : '정상'}</span>
+        <small class="muted">홈서버가 30분마다 엔카와 맞춰 봐요 · 마지막 확인 ${last ? fmtTime(last) : '아직 없음 — 홈서버가 다음 확인(30분 안)을 마치면 숫자가 채워져요'}${stale ? ' · <b class="bad-num">2시간 넘게 확인이 없어요. 홈서버를 확인해 주세요</b>' : ''}</small></div>
       <button class="btn btn-sm" type="button" id="srToggle" aria-expanded="false">판매자별 보기</button></div>
     <div class="sr-sum">${chip('엔카 판매중', sum('encar'))}<span class="sr-arrow">→</span>${chip('홈페이지 올림', sum('sale'), 'ok')}
       ${chip('일반 판매(월 납입금 없음)', sum('skip_rent'))}${chip('신차 매물', sum('skip_new'))}${chip('차량번호 중복', sum('dup'))}

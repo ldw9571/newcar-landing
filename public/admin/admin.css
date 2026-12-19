@@ -246,9 +246,19 @@ tr.sel td{background:#FFF4EF}
 .car-move b{font-size:13px}
 #carRows input[type=checkbox],#carSelAll{width:17px;height:17px;cursor:pointer}
 /* 끌어서 순서 바꾸기 */
-.drag{display:inline-flex;align-items:center;justify-content:center;width:26px;height:32px;font-size:18px;color:#8A94A3;cursor:grab;touch-action:none;user-select:none;border-radius:6px;vertical-align:middle}
+.drag{display:inline-flex;align-items:center;justify-content:center;width:28px;height:34px;font-size:19px;color:#8A94A3;cursor:grab;touch-action:none;user-select:none;border-radius:7px;vertical-align:middle;transition:background .15s,color .15s}
 .drag:hover{background:#F1F3F6;color:#333}
 body.is-dragging, body.is-dragging *{cursor:grabbing !important;user-select:none}
-tr.dragging td{opacity:.45}
-tr.drop-before td{box-shadow:inset 0 3px 0 #E8501E}
-tr.drop-after td{box-shadow:inset 0 -3px 0 #E8501E}
+/* 들고 있는 줄: 주황 테두리 + 그림자로 떠 있는 느낌 */
+#carRows tr.dragging td{background:#FFF1EA !important;border-top:2px solid #E8501E;border-bottom:2px solid #E8501E}
+#carRows tr.dragging td:first-child{border-left:2px solid #E8501E}
+#carRows tr.dragging td:last-child{border-right:2px solid #E8501E}
+#carRows tr.dragging{box-shadow:0 10px 28px rgba(232,80,30,.28);position:relative;z-index:2}
+#carRows tr.dragging .drag{background:#E8501E;color:#fff}
+/* 손가락 옆에 따라다니는 "이동 중" 표시 */
+.drag-tag{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;display:flex;align-items:center;gap:6px;background:#1F2733;color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
+.drag-tag span{font-size:16px;color:#FFB08F}
+.drag-tag small{color:#AEB7C4;margin-left:4px}
+/* 놓은 뒤 잠깐 반짝 */
+@keyframes justMoved{0%{background:#FFD9C9}100%{background:transparent}}
+#carRows tr.just-moved td{animation:justMoved 1.4s ease-out}

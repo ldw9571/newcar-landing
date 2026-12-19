@@ -296,45 +296,59 @@ $('#carSelAll').addEventListener('change', (e) => {
     .forEach((c) => (e.target.checked ? state.carSel.add(c.id) : state.carSel.delete(c.id)));
   renderCars();
 });
-/* 꾹 누른 채로 끌어서 순서 바꾸기 (마우스·손가락 모두). 체크한 차를 끌면 체크한 차 전부가 같이 움직임 */
+/* 꾹 누른 채로 끌어서 순서 바꾸기 (마우스·손가락 모두). 체크한 차를 끌면 체크한 차 전부가 같이 움직임.
+   누르는 순간 줄이 들려 올라가고, 끄는 동안 줄이 실제로 자리를 옮겨 다니며, 손가락 옆에 "이동 중" 표시가 따라다님 */
 (() => {
   let drag = null;
-  const rowAt = (y) => [...$('#carRows').querySelectorAll('tr[data-id]')].find((tr) => { const r = tr.getBoundingClientRect(); return y >= r.top && y <= r.bottom; });
-  const clearMarks = () => $$('#carRows tr.drop-before, #carRows tr.drop-after').forEach((tr) => tr.classList.remove('drop-before', 'drop-after'));
-  $('#carRows').addEventListener('pointerdown', (e) => {
+  const tbody = $('#carRows');
+  const rowsNow = () => [...tbody.querySelectorAll('tr[data-id]')];
+  const rowAt = (y) => rowsNow().find((tr) => { const r = tr.getBoundingClientRect(); return y >= r.top && y <= r.bottom; });
+  tbody.addEventListener('pointerdown', (e) => {
     const h = e.target.closest('[data-drag]'); if (!h) return;
     e.preventDefault();
     const id = h.dataset.drag;
     const ids = state.carSel.has(id) && state.carSel.size > 1 ? state.cars.filter((c) => state.carSel.has(c.id)).map((c) => c.id) : [id];
-    drag = { ids, target: null, after: false, pid: e.pointerId };
+    const trs = ids.map((x) => tbody.querySelector(`tr[data-id="${CSS.escape(x)}"]`)).filter(Boolean);
+    const first = state.cars.find((c) => c.id === ids[0]);
+    const tag = document.createElement('div');
+    tag.className = 'drag-tag';
+    tag.innerHTML = `<span>↕</span> <b>${esc(brandName(first.brand))} ${esc(first.name)}</b>${ids.length > 1 ? ` 외 ${ids.length - 1}대` : ''} <small>놓을 곳까지 끌어 주세요</small>`;
+    document.body.appendChild(tag);
+    drag = { ids, trs, target: null, after: false, pid: e.pointerId, tag, moved: false };
     h.setPointerCapture(e.pointerId);
-    ids.forEach((x) => $(`#carRows tr[data-id="${CSS.escape(x)}"]`)?.classList.add('dragging'));
+    trs.forEach((tr) => tr.classList.add('dragging'));
     document.body.classList.add('is-dragging');
+    place(e);
   });
-  $('#carRows').addEventListener('pointermove', (e) => {
+  function place(e) { drag.tag.style.transform = `translate(${e.clientX + 16}px, ${e.clientY - 18}px)`; }
+  tbody.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.pid) return;
-    // 화면 위·아래 끝에 가면 자동으로 스크롤
-    if (e.clientY < 60) window.scrollBy(0, -12); else if (e.clientY > innerHeight - 60) window.scrollBy(0, 12);
-    const tr = rowAt(e.clientY); clearMarks();
-    if (!tr || drag.ids.includes(tr.dataset.id)) { drag.target = null; return; }
-    const r = tr.getBoundingClientRect(); drag.after = e.clientY > r.top + r.height / 2; drag.target = tr.dataset.id;
-    tr.classList.add(drag.after ? 'drop-after' : 'drop-before');
+    place(e);
+    if (e.clientY < 70) window.scrollBy(0, -14); else if (e.clientY > innerHeight - 70) window.scrollBy(0, 14);
+    const tr = rowAt(e.clientY);
+    if (!tr || drag.ids.includes(tr.dataset.id)) return;
+    const r = tr.getBoundingClientRect(); const after = e.clientY > r.top + r.height / 2;
+    // 들고 있는 줄들을 실제로 그 자리로 옮겨서 보여줌
+    if (after) tr.after(...drag.trs); else tr.before(...drag.trs);
+    drag.target = tr.dataset.id; drag.after = after; drag.moved = true;
   });
   const end = async (e) => {
     if (!drag || e.pointerId !== drag.pid) return;
-    const d = drag; drag = null; clearMarks(); document.body.classList.remove('is-dragging');
-    $$('#carRows tr.dragging').forEach((tr) => tr.classList.remove('dragging'));
-    if (!d.target || e.type === 'pointercancel') return;
+    const d = drag; drag = null; d.tag.remove(); document.body.classList.remove('is-dragging');
+    d.trs.forEach((tr) => { tr.classList.remove('dragging'); tr.classList.add('just-moved'); });
+    if (!d.moved || !d.target || e.type === 'pointercancel') { renderCars(); return; }
     const moving = state.cars.filter((c) => d.ids.includes(c.id));
     const rest = state.cars.filter((c) => !d.ids.includes(c.id));
     const at = rest.findIndex((c) => c.id === d.target) + (d.after ? 1 : 0);
     const list = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
-    if (list.every((c, k) => c.id === state.cars[k].id)) return;
-    try { await saveOrder(list); toast(moving.length > 1 ? `${moving.length}대 순서를 바꿨어요` : '순서를 바꿨어요'); state.carSel.clear(); await loadCars(); }
-    catch (err) { toast('저장 실패: ' + err.message); }
+    if (list.every((c, k) => c.id === state.cars[k].id)) { renderCars(); return; }
+    try {
+      await saveOrder(list); toast(moving.length > 1 ? `${moving.length}대 순서를 바꿨어요` : '순서를 바꿨어요'); state.carSel.clear(); await loadCars();
+      d.ids.forEach((x) => { const tr = tbody.querySelector(`tr[data-id="${CSS.escape(x)}"]`); if (tr) { tr.classList.add('just-moved'); setTimeout(() => tr.classList.remove('just-moved'), 1400); } });
+    } catch (err) { toast('저장 실패: ' + err.message); renderCars(); }
   };
-  $('#carRows').addEventListener('pointerup', end);
-  $('#carRows').addEventListener('pointercancel', end);
+  tbody.addEventListener('pointerup', end);
+  tbody.addEventListener('pointercancel', end);
 })();
 $('#carMove').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-move]'); if (!b) return;
@@ -1432,6 +1446,50 @@ function suggestions({ L, LP, C, heat, gModel, gSrc, gKw, gStaff, self, waitAll,
   return t;
 }
 
+/* ---------- 분석 보고서: 지금 화면(선택한 기간)을 파일 하나로 ---------- */
+async function buildReport() {
+  if (!state.ana) throw new Error('분석 화면을 먼저 불러와 주세요');
+  const css = await fetch('/admin/admin.css').then((r) => r.text()).catch(() => '');
+  const body = $('#anaBody').cloneNode(true);
+  // 광고비 입력칸은 글자로 바꿈
+  body.querySelectorAll('input').forEach((i) => { const sp = document.createElement('span'); sp.textContent = i.value || '-'; i.replaceWith(sp); });
+  const r = state.ana.r, brand = cfg.brand || '중앙센터';
+  const made = new Date(Date.now() + KST).toISOString().slice(0, 16).replace('T', ' ');
+  const period = $('#anaPeriod').textContent;
+  const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(brand)} 홈페이지 분석 보고서 · ${esc(r.label)}</title>
+<style>${css}
+body{background:#F4F6F9;margin:0;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1F2733}
+.rep{max-width:1180px;margin:0 auto;padding:32px 24px 60px}
+.rep-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:3px solid #E8501E;padding-bottom:14px;margin-bottom:22px}
+.rep-head h1{margin:0;font-size:26px}.rep-head p{margin:6px 0 0;color:#5B677A;font-size:14px}
+.rep-foot{margin-top:28px;color:#8A94A3;font-size:12px;text-align:center}
+.no-print{position:fixed;right:18px;bottom:18px}
+@media print{body{background:#fff}.rep{padding:0}.no-print{display:none}.panel{break-inside:avoid}@page{size:A4;margin:12mm}}
+</style></head><body><div class="rep">
+<div class="rep-head"><div><h1>${esc(brand)} 홈페이지 분석 보고서</h1><p>${esc(period)}</p></div><p>만든 날 ${made}</p></div>
+${body.innerHTML}
+<p class="rep-foot">관리자 화면 › 분석에서 만든 보고서예요. 차단된 장난 신청은 숫자에서 뺐어요.</p>
+</div><button class="btn btn-accent no-print" onclick="print()">🖨 인쇄 · PDF로 저장</button></body></html>`;
+  return { html, name: `${brand}_분석보고서_${r.label.replace(/\s+/g, '')}_${made.slice(0, 10)}.html` };
+}
+$('#anaReport').addEventListener('click', async () => {
+  try {
+    const { html, name } = await buildReport();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('보고서 파일을 내려받았어요. 더블클릭하면 열려요');
+  } catch (err) { toast('보고서 만들기 실패: ' + err.message); }
+});
+$('#anaPdf').addEventListener('click', async () => {
+  const w = window.open('', '_blank'); // 팝업 차단을 피하려고 먼저 창을 엶
+  try {
+    const { html } = await buildReport();
+    if (!w) return toast('팝업이 막혔어요. 주소창 오른쪽에서 팝업을 허용해 주세요');
+    w.document.open(); w.document.write(html); w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch { /* 사용자가 창을 닫음 */ } }, 600);
+  } catch (err) { if (w) w.close(); toast('PDF 만들기 실패: ' + err.message); }
+});
 $('#anaRange').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ar]'); if (!b) return;
   state.ar = b.dataset.ar; $$('#anaRange [data-ar]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));

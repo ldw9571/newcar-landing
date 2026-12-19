@@ -63,6 +63,7 @@ if (live) {
     async visits(sinceDay) { const r = await sb.from('visit_daily').select('*').gte('day', sinceDay).limit(20000); if (r.error) throw new Error(r.error.message); return r.data; },
     async costs() { const r = await sb.from('monthly_costs').select('*'); return r.error ? null : r.data; },
     async saveCost(month, ad_cost) { must(await sb.from('monthly_costs').upsert({ month, ad_cost, updated_at: new Date().toISOString() })); },
+    async skReport() { const r = await sb.from('sk_report').select('*').eq('id', 1).maybeSingle(); return r.error ? null : r.data; },
     async syncReport() { const r = await sb.from('sync_report').select('*').order('seller_name'); return r.error ? null : r.data; },
     async usedSellers() { const r = await sb.from('used_car_sellers').select('encar_id,seller_id,seller_name').limit(5000); return r.error ? [] : r.data; },
     async saveUsed(row) {
@@ -137,6 +138,7 @@ if (live) {
     async upload(file) { return URL.createObjectURL(file); },
     async usedList() { return [...mem.used]; },
     async usedSellers() { return []; },
+    async skReport() { return { checked_at: new Date(Date.now() - 95 * 60e3).toISOString(), sk_total: 35, shown: 34, added: 2, hidden: 1, held: 0, no_photo: 2, admin_deleted: 1, missing: 0, missing_ids: [] }; },
     async syncReport() { const at = new Date(Date.now() - 12 * 60e3).toISOString();
       return [{ seller_id: 'cmj10243', seller_name: '최문정', checked_at: at, encar: 64, sale: 51, skip_rent: 9, skip_new: 2, dup: 1, pending: 1, error: 0, missing: 0, sold_total: 38, missing_ids: [], pending_ids: ['41234567'], error_ids: [] },
         { seller_id: 'ehfql2005', seller_name: '조호정', checked_at: at, encar: 30, sale: 26, skip_rent: 3, skip_new: 0, dup: 1, pending: 0, error: 0, missing: 0, sold_total: 12, missing_ids: [], pending_ids: [], error_ids: [] },
@@ -253,6 +255,7 @@ $$('.side [data-view]').forEach((b) => b.addEventListener('click', () => show(b.
 const noPhoto = (c) => c.source === 'skdirect' && !c.image_url;
 async function loadCars() {
   const all = await api.cars();
+  api.skReport().then((r) => renderSkRep(r, all)).catch(() => renderSkRep(null));
   state.carsDeleted = all.filter((c) => c.deleted_at).sort((a, b) => (b.deleted_at > a.deleted_at ? 1 : -1));
   state.cars = all.filter((c) => !c.deleted_at);   // 삭제된 차는 목록·순서에서 빼고 "삭제된 차"에서만
   renderCars();
@@ -1619,4 +1622,25 @@ function renderSyncRep(rows) {
     <p class="muted sr-help">엔카 판매중 = 홈페이지 올림 + 일반 판매 + 신차 + 중복 + 대기 + 실패. <b>대기</b>는 30분마다 몇 대씩 올라가는 중인 차, <b>안 보임</b>은 올렸는데 홈페이지에 판매중으로 안 보이는 차예요(여기서 숨김·판매완료·삭제했다면 정상). 번호를 누르면 엔카 매물이 열려요.</p></div>`;
   box.classList.remove('hidden');
   $('#srToggle').onclick = (e) => { const d = $('#srDetail'); d.classList.toggle('hidden'); e.target.setAttribute('aria-expanded', String(!d.classList.contains('hidden'))); e.target.textContent = d.classList.contains('hidden') ? '판매자별 보기' : '접기'; };
+}
+
+/* ---------- SK 즉시출고 연동 점검 (홈페이지 서버가 6시간마다 저장, 신차 관리 화면 위) ---------- */
+function renderSkRep(r, all) {
+  const box = $('#skRep');
+  if (!r) { box.classList.add('hidden'); return; }
+  const manual = (all || []).filter((c) => c.source !== 'skdirect' && !c.deleted_at);
+  const stale = r.checked_at && Date.now() - Date.parse(r.checked_at) > 8 * HOUR;
+  const bad = (r.missing || 0) + (r.held || 0);
+  const chip = (k, v, cls = '') => `<span class="sr-chip ${cls}">${k} <b>${won(v || 0)}</b></span>`;
+  box.innerHTML = `<div class="sr-head">
+      <div><b>SK 즉시출고 연동 점검</b> <span class="pill ${stale ? 'p-bad' : bad ? 'p-skip' : 'p-ok'}">${stale ? '확인 멈춤' : bad ? '확인 필요' : '정상'}</span>
+        <small class="muted">6시간마다 SK렌터카 다이렉트 빠른배송 목록과 맞춰 봐요 · 마지막 확인 ${r.checked_at ? fmtTime(r.checked_at) : '-'}${stale ? ' · <b class="bad-num">8시간 넘게 확인이 없어요. 홈서버를 확인해 주세요</b>' : ''}</small></div></div>
+    <div class="sr-sum">${chip('SK 빠른배송', r.sk_total)}<span class="sr-arrow">→</span>${chip('홈페이지에 보임', r.shown, 'ok')}
+      ${r.added ? chip('이번에 새로', r.added) : ''}${r.hidden ? chip('SK에서 빠져 숨김', r.hidden) : ''}${r.held ? chip('보류(한꺼번에 많이 빠짐)', r.held, 'warn') : ''}
+      ${r.no_photo ? chip('사진 없음', r.no_photo, 'warn') : ''}${r.admin_deleted ? chip('여기서 삭제한 SK 차', r.admin_deleted) : ''}
+      ${r.missing ? chip('홈페이지에 안 보임', r.missing, 'bad') : ''}
+      <span class="sr-sep"></span>${chip('직접 등록한 차', manual.length)}</div>
+    ${r.missing ? `<p class="muted sr-help">안 보이는 차: ${(r.missing_ids || []).map(esc).join(', ')} — 노출이 꺼졌는지 확인해 주세요.</p>` : ''}
+    ${r.held ? `<p class="muted sr-help">SK 목록에서 한꺼번에 절반 넘게 빠지면 SK 쪽 오류일 수 있어서 숨기지 않고 보류해요. 다음 확인 때 다시 맞춰요.</p>` : ''}`;
+  box.classList.remove('hidden');
 }

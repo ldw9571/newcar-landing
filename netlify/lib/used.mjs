@@ -139,6 +139,19 @@ export async function handleUsedSync(body, token, deps) {
     // 갑자기 절반 넘게 사라지면 SK 쪽 문제일 수 있어 내리지 않음
     const partial = gone.length > 10 && gone.length > had.size / 2;
     if (gone.length && !partial) await deps.db.hideNc(gone, now);
+    // 연동 점검 숫자 저장 (026 전이면 건너뜀, 실패해도 동기화 결과에는 영향 없음)
+    try {
+      const after = await deps.db.listNc();
+      const st = new Map(after.map((c) => [c.sk_prod_id, c]));
+      const inList = seen.map((r) => r.sk_prod_id);
+      const shownIds = after.filter((c) => c.visible && !c.deleted_at).map((c) => c.sk_prod_id);
+      const missing = inList.filter((id) => { const c = st.get(id); return c && !c.deleted_at && !c.visible; });
+      await deps.db.saveSkReport?.({ id: 1, checked_at: now, sk_total: seen.length, shown: shownIds.length,
+        added: seen.filter((r) => !known.has(r.sk_prod_id)).length, hidden: partial ? 0 : gone.length, held: partial ? gone.length : 0,
+        no_photo: after.filter((c) => c.visible && !c.deleted_at && !c.image_url).length,
+        admin_deleted: inList.filter((id) => st.get(id)?.deleted_at).length,
+        missing: missing.length, missing_ids: missing.slice(0, 100), updated_at: now });
+    } catch { /* 점검 저장 실패는 무시 */ }
     return { status: 200, body: { ok: true, total: seen.length, fast: seen.filter((r) => r.sk_fast).length,
       added: seen.filter((r) => !known.has(r.sk_prod_id)).length,
       shown: seen.filter((r) => known.has(r.sk_prod_id) && !had.has(r.sk_prod_id)).length,

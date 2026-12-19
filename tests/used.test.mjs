@@ -213,3 +213,15 @@ test('report: 판매자별 연동 점검 숫자 저장', async () => {
   assert.equal(out.status, 200); assert.equal(saved.length, 1);
   assert.equal(saved[0].skip_rent, 2); assert.equal(saved[0].missing, null); assert.deepEqual(saved[0].missing_ids, ['41000001']);
 });
+
+test('nc_sync: SK 연동 점검 숫자 저장', async () => {
+  const { handleUsedSync } = await import('../netlify/lib/used.mjs');
+  const T = 'tk-0123456789abcdef';
+  let cars = [{ sk_prod_id: 'MP0000000001', visible: true, image_url: 'x' }, { sk_prod_id: 'MP0000000002', visible: false, deleted_at: '2026-12-20' }];
+  let rep = null;
+  const db = { listNc: async () => cars, upsertNc: async (rows) => { rows.forEach((r) => { const c = cars.find((x) => x.sk_prod_id === r.sk_prod_id); if (c) Object.assign(c, { ...r, visible: c.deleted_at ? false : r.visible }); else cars.push({ ...r }); }); }, hideNc: async () => {}, saveSkReport: async (r) => { rep = r; } };
+  const it = (id) => ({ prod_id: id, maker: '기아', model: '모닝', grade: 'G', fuel: '휘발유', monthly: 200000, term: '48', stock: 1 });
+  await handleUsedSync({ action: 'nc_sync', items: [it('MP0000000001'), it('MP0000000002'), it('MP0000000003')] }, T, { token: T, now: () => 0, db });
+  assert.equal(rep.sk_total, 3); assert.equal(rep.shown, 2); assert.equal(rep.admin_deleted, 1); assert.equal(rep.added, 1); assert.equal(rep.missing, 0);
+  assert.equal(rep.no_photo, 2); // SK 목록에 사진이 없어서 두 대 다 사진 없음
+});

@@ -69,6 +69,9 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
       await req(`used_cars?encar_id=eq.${q(encarId)}`, { method: 'PATCH', body: JSON.stringify(patch) });
     },
     // SK 다이렉트 즉시출고 (홈서버 연동)
+    async saveSkReport(row) {
+      await req('sk_report?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
+    },
     async saveReport(rows) {
       await req('sync_report?on_conflict=seller_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
       await req(`sync_report?seller_id=not.in.(${rows.map((r) => q(r.seller_id)).join(',')})`, { method: 'DELETE' });
@@ -83,7 +86,9 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
       return out;
     },
     async listNc() {
-      const r = await req('cars?select=sk_prod_id,visible,image_custom&sk_prod_id=not.is.null&limit=2000');
+      let r;
+      try { r = await req('cars?select=sk_prod_id,visible,image_custom,image_url,deleted_at&sk_prod_id=not.is.null&limit=2000'); }
+      catch { r = await req('cars?select=sk_prod_id,visible,image_custom,image_url&sk_prod_id=not.is.null&limit=2000'); } // 025 전 DB
       return r.json();
     },
     async upsertNc(rows) {

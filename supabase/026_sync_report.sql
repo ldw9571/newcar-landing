@@ -25,3 +25,24 @@ revoke all on public.sync_report from anon;
 grant select on public.sync_report to authenticated;
 drop policy if exists "sync_report: used perm read" on public.sync_report;
 create policy "sync_report: used perm read" on public.sync_report for select to authenticated using (public.has_perm('used'));
+
+-- SK 즉시출고(신차) 연동 점검: 홈페이지 서버가 SK 목록을 맞출 때마다(6시간) 한 줄로 저장
+create table if not exists public.sk_report (
+  id int primary key default 1 check (id = 1),
+  checked_at timestamptz,
+  sk_total int not null default 0,     -- SK 다이렉트 빠른배송 목록
+  shown int not null default 0,        -- 홈페이지 신차·즉시출고에 보이는 SK 차
+  added int not null default 0,        -- 이번에 새로 들어온 차
+  hidden int not null default 0,       -- 이번에 SK에서 사라져 숨긴 차
+  held int not null default 0,         -- 한꺼번에 너무 많이 사라져 숨기지 않고 보류한 차
+  no_photo int not null default 0,     -- 사진 없는 차
+  admin_deleted int not null default 0,-- 관리자 화면에서 삭제한 SK 차 (SK 목록엔 있음)
+  missing int not null default 0,      -- SK 목록에 있는데 홈페이지에 안 보이는 차 (삭제 제외)
+  missing_ids text[] not null default '{}',
+  updated_at timestamptz not null default now()
+);
+alter table public.sk_report enable row level security;
+revoke all on public.sk_report from anon;
+grant select on public.sk_report to authenticated;
+drop policy if exists "sk_report: cars perm read" on public.sk_report;
+create policy "sk_report: cars perm read" on public.sk_report for select to authenticated using (public.has_perm('cars'));

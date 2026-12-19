@@ -300,3 +300,4 @@ small.del-who{color:#C2410C;font-size:12px;font-weight:600}
 .sr-help{font-size:12px;margin:8px 0 0}
 .warn-num{color:#B45309;font-weight:700}
 .sr-tbl th:not(:first-child){text-align:right}
+.sr-sep{width:1px;height:20px;background:#D9DEE5;margin:0 4px}

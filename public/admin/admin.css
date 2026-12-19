@@ -245,3 +245,10 @@ tr.sel td{background:#FFF4EF}
 .car-move{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap}
 .car-move b{font-size:13px}
 #carRows input[type=checkbox],#carSelAll{width:17px;height:17px;cursor:pointer}
+/* 끌어서 순서 바꾸기 */
+.drag{display:inline-flex;align-items:center;justify-content:center;width:26px;height:32px;font-size:18px;color:#8A94A3;cursor:grab;touch-action:none;user-select:none;border-radius:6px;vertical-align:middle}
+.drag:hover{background:#F1F3F6;color:#333}
+body.is-dragging, body.is-dragging *{cursor:grabbing !important;user-select:none}
+tr.dragging td{opacity:.45}
+tr.drop-before td{box-shadow:inset 0 3px 0 #E8501E}
+tr.drop-after td{box-shadow:inset 0 -3px 0 #E8501E}

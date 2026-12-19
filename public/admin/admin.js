@@ -259,9 +259,9 @@ function renderCars() {
   if (!shown.length) { rows.innerHTML = '<tr><td colspan="9" class="muted" style="padding:40px;text-align:center">해당하는 차량이 없어요.</td></tr>'; return; }
   const canMove = mode === 'all';
   rows.innerHTML = shown.map(([c, i]) => `
-    <tr class="${c.visible ? '' : 'off'}${state.carSel.has(c.id) ? ' sel' : ''}">
+    <tr data-id="${esc(c.id)}" class="${c.visible ? '' : 'off'}${state.carSel.has(c.id) ? ' sel' : ''}">
       <td><input type="checkbox" data-sel="${esc(c.id)}" ${state.carSel.has(c.id) ? 'checked' : ''} aria-label="${esc(c.name)} 선택"></td>
-      <td style="white-space:nowrap">${canMove ? `<button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button>` : ''}</td>
+      <td style="white-space:nowrap"><span class="drag" data-drag="${esc(c.id)}" title="꾹 누른 채로 끌어서 순서 바꾸기" aria-hidden="true">⠿</span> ${canMove ? `<button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button>` : ''}</td>
       <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : `<span class="thumb${noPhoto(c) ? ' thumb-miss' : ''}" style="display:flex;align-items:center;justify-content:center;font-size:11px">사진 없음</span>`}</td>
       <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}${c.image_custom ? ' <span class="pill p-ok">내 사진</span>' : ''}<br><small class="muted">${esc(c.source === 'skdirect' ? c.trim : [c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small></td>
       <td>${esc(c.category)}</td>
@@ -296,6 +296,46 @@ $('#carSelAll').addEventListener('change', (e) => {
     .forEach((c) => (e.target.checked ? state.carSel.add(c.id) : state.carSel.delete(c.id)));
   renderCars();
 });
+/* 꾹 누른 채로 끌어서 순서 바꾸기 (마우스·손가락 모두). 체크한 차를 끌면 체크한 차 전부가 같이 움직임 */
+(() => {
+  let drag = null;
+  const rowAt = (y) => [...$('#carRows').querySelectorAll('tr[data-id]')].find((tr) => { const r = tr.getBoundingClientRect(); return y >= r.top && y <= r.bottom; });
+  const clearMarks = () => $$('#carRows tr.drop-before, #carRows tr.drop-after').forEach((tr) => tr.classList.remove('drop-before', 'drop-after'));
+  $('#carRows').addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('[data-drag]'); if (!h) return;
+    e.preventDefault();
+    const id = h.dataset.drag;
+    const ids = state.carSel.has(id) && state.carSel.size > 1 ? state.cars.filter((c) => state.carSel.has(c.id)).map((c) => c.id) : [id];
+    drag = { ids, target: null, after: false, pid: e.pointerId };
+    h.setPointerCapture(e.pointerId);
+    ids.forEach((x) => $(`#carRows tr[data-id="${CSS.escape(x)}"]`)?.classList.add('dragging'));
+    document.body.classList.add('is-dragging');
+  });
+  $('#carRows').addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    // 화면 위·아래 끝에 가면 자동으로 스크롤
+    if (e.clientY < 60) window.scrollBy(0, -12); else if (e.clientY > innerHeight - 60) window.scrollBy(0, 12);
+    const tr = rowAt(e.clientY); clearMarks();
+    if (!tr || drag.ids.includes(tr.dataset.id)) { drag.target = null; return; }
+    const r = tr.getBoundingClientRect(); drag.after = e.clientY > r.top + r.height / 2; drag.target = tr.dataset.id;
+    tr.classList.add(drag.after ? 'drop-after' : 'drop-before');
+  });
+  const end = async (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = drag; drag = null; clearMarks(); document.body.classList.remove('is-dragging');
+    $$('#carRows tr.dragging').forEach((tr) => tr.classList.remove('dragging'));
+    if (!d.target || e.type === 'pointercancel') return;
+    const moving = state.cars.filter((c) => d.ids.includes(c.id));
+    const rest = state.cars.filter((c) => !d.ids.includes(c.id));
+    const at = rest.findIndex((c) => c.id === d.target) + (d.after ? 1 : 0);
+    const list = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+    if (list.every((c, k) => c.id === state.cars[k].id)) return;
+    try { await saveOrder(list); toast(moving.length > 1 ? `${moving.length}대 순서를 바꿨어요` : '순서를 바꿨어요'); state.carSel.clear(); await loadCars(); }
+    catch (err) { toast('저장 실패: ' + err.message); }
+  };
+  $('#carRows').addEventListener('pointerup', end);
+  $('#carRows').addEventListener('pointercancel', end);
+})();
 $('#carMove').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-move]'); if (!b) return;
   if (b.dataset.move === 'clear') { state.carSel.clear(); return renderCars(); }

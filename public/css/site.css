@@ -557,3 +557,4 @@ input, select, textarea, button { font-family: inherit; }
 .on-dark .conds select { border-color: var(--bnline); background: var(--bnsel); color: var(--bntx); }
 .modal .conds select { height: 46px; font-size: 14px; }
 @media (max-width: 560px) { .conds select { padding: 0 6px; font-size: 13px; } }
+.modal .lead-form .fld textarea { height: 64px; }

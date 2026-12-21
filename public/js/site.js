@@ -255,7 +255,7 @@
     // 상세 페이지는 아직 개발 사이트에서만 (운영은 카드에서 바로 견적 요청)
     var href = cfg.isDev && !/^demo-/.test(c.id) ? '/car.html?id=' + encodeURIComponent(c.id) : '';
     var vis = href ? '<a class="in" href="' + href + '" aria-label="' + esc(fullName(c)) + ' 자세히 보기">' + carVisual(c) + '</a>' : '<div class="in">' + carVisual(c) + '</div>';
-    return '<article class="card lift"><div class="ph">' + vis + (c.badge ? '<span class="badge">' + esc(c.badge) + '</span>' : '') + stock + '</div>' +
+    return '<article class="card lift" data-card="' + esc(c.id) + '"><div class="ph">' + vis + (c.badge ? '<span class="badge">' + esc(c.badge) + '</span>' : '') + stock + '</div>' +
       '<div class="bd"><p class="br">' + esc(c.brand) + '</p><h3>' + (href ? '<a href="' + href + '">' + esc(c.name) + '</a>' : esc(c.name)) + '</h3><p class="cd">' + esc(cond(c)) + '</p>' +
       '<p class="price"><span class="m">월</span><span class="v">' + won(c.monthly_price) + '</span><span class="w">원~</span></p></div>' +
       '<button class="go" type="button" data-open="' + esc(c.id) + '">이 차로 견적 요청하기</button></article>';
@@ -830,6 +830,9 @@
     document.addEventListener('click', function (e) {
       var o = e.target.closest('[data-open]');
       if (o) { openCar(o.getAttribute('data-open')); return; }
+      // 신차 카드: 카드 어디를 눌러도 견적 창 (링크는 그대로 이동)
+      var cardEl = e.target.closest('[data-card]');
+      if (cardEl && !e.target.closest('a')) { openCar(cardEl.getAttribute('data-card')); return; }
       var g = e.target.closest('[data-goto]');
       if (g) { var t = document.getElementById(g.getAttribute('data-goto')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); else location.href = '/#' + g.getAttribute('data-goto'); return; }
       var s = e.target.closest('.seg button');

@@ -545,3 +545,4 @@ input, select, textarea, button { font-family: inherit; }
 /* 메인: 견적 신청 폼을 배너 바로 아래에 (간격 좁게) */
 .top + #apply { padding-top: 24px; }
 .top + #apply + .wrap { margin-top: 24px; }
+.card[data-card] { cursor: pointer; }

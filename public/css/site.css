@@ -542,3 +542,6 @@ input, select, textarea, button { font-family: inherit; }
 .side .play b { font-weight: 700; }
 @media (max-width: 760px) { .side .pts { margin-top: 14px; padding-top: 12px; gap: 7px; } }
 #tv[hidden] { display: none; }
+/* 메인: 견적 신청 폼을 배너 바로 아래에 (간격 좁게) */
+.top + #apply { padding-top: 24px; }
+.top + #apply + .wrap { margin-top: 24px; }

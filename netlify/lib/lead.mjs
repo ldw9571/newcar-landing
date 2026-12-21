@@ -33,6 +33,7 @@ export function smsBytes(s) { let n = 0; for (const ch of s) n += ch.charCodeAt(
 function detailText(lead) {
   const d = lead.detail || {};
   if (lead.kind === 'self') return [d.term, d.deposit, d.mileage, d.monthly ? `월 ${Number(d.monthly).toLocaleString('ko-KR')}원` : ''].filter(Boolean).join(' · ');
+  if (lead.kind === 'quote' || !lead.kind) return [d.term, d.deposit, d.mileage].filter(Boolean).join(' · ');
   if (lead.kind === 'verify') return `견적서 사진 ${lead.attachments?.length || 0}장`;
   return '';
 }
@@ -45,9 +46,13 @@ export function buildSmsText(lead, format) {
     return [`[${tag}신청]`, `이름: ${lead.name}`, `연락처: ${tel}`, `구분: ${lead.customer_type}`, `차종: ${lead.car_name}`, det ? `조건: ${det}` : '', lead.memo ? `문의: ${lead.memo}` : ''].filter(Boolean).join('\n');
   }
   let car = lead.car_name === '상담 후 결정' ? '' : lead.car_name;
-  const mk = () => `[${tag}] ${lead.name} ${tel} ${car}`.trim();
+  // 짧은 문자(90바이트): 고른 조건은 줄여서 붙임 (60개월 선10% 1만km). 넘치면 차 이름부터 줄이고, 그래도 넘치면 조건은 뺌
+  const d = lead.detail || {};
+  let cond = (lead.kind === 'quote' || !lead.kind) ? [d.term, d.deposit && d.deposit.replace('선수금 ', '선'), d.mileage && d.mileage.replace('연 ', '')].filter(Boolean).join(' ') : '';
+  const mk = () => [`[${tag}] ${lead.name} ${tel}`, car, cond].filter(Boolean).join(' ').trim();
   let text = mk();
   while (smsBytes(text) > 90 && car.length) { car = car.slice(0, -1); text = mk(); }
+  if (smsBytes(text) > 90) { cond = ''; car = lead.car_name === '상담 후 결정' ? '' : lead.car_name; text = mk(); while (smsBytes(text) > 90 && car.length) { car = car.slice(0, -1); text = mk(); } }
   return text;
 }
 
@@ -77,6 +82,10 @@ export function validate(body) {
   const kind = KINDS[body.kind] ? body.kind : 'quote';
   const used_car_id = kind === 'used' && UUID.test(String(body.used_car_id || '')) ? String(body.used_car_id) : null;
   let detail = {};
+  if (kind === 'quote' && body.detail && typeof body.detail === 'object') {
+    // 견적 신청에서 고른 조건 (선택): 계약 기간 · 선수금 · 연 주행거리
+    for (const k of ['term', 'deposit', 'mileage']) { const v = clean(body.detail[k], 20); if (v) detail[k] = v; }
+  }
   if (kind === 'self' && body.detail && typeof body.detail === 'object') {
     detail = { term: clean(body.detail.term, 20), deposit: clean(body.detail.deposit, 30), mileage: clean(body.detail.mileage, 20) };
     const m = Number(body.detail.monthly); if (Number.isFinite(m) && m > 0 && m < 1e8) detail.monthly = Math.round(m);
@@ -135,7 +144,7 @@ async function insertSafe(db, row) {
 
 function rowOf(lead) {
   const r = { ...lead };
-  if (r.kind === 'quote') { delete r.kind; delete r.detail; delete r.attachments; delete r.used_car_id; }
+  if (r.kind === 'quote') { delete r.kind; if (!Object.keys(r.detail || {}).length) delete r.detail; delete r.attachments; delete r.used_car_id; }
   else { if (!r.used_car_id) delete r.used_car_id; if (!r.attachments?.length) delete r.attachments; }
   return r;
 }

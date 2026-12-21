@@ -546,3 +546,14 @@ input, select, textarea, button { font-family: inherit; }
 .top + #apply { padding-top: 24px; }
 .top + #apply + .wrap { margin-top: 24px; }
 .card[data-card] { cursor: pointer; }
+/* 견적 신청: 원하는 조건 (선택) */
+.conds { border: 0; margin: 0; padding: 0; min-width: 0; }
+.conds legend { font-size: 13px; color: var(--mu, #6b7280); margin-bottom: 6px; padding: 0; }
+.conds legend small { font-size: 12px; }
+.conds > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.conds select { width: 100%; min-width: 0; }
+.conds select { height: 52px; border-radius: var(--rs); border: 1px solid var(--line); background: var(--field); color: var(--tx); padding: 0 10px; font-size: 15px; }
+.on-dark .conds legend { color: var(--bnmu); }
+.on-dark .conds select { border-color: var(--bnline); background: var(--bnsel); color: var(--bntx); }
+.modal .conds select { height: 46px; font-size: 14px; }
+@media (max-width: 560px) { .conds select { padding: 0 6px; font-size: 13px; } }

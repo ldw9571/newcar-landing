@@ -366,6 +366,7 @@
         name: name, phone: tel, customer_type: String(fd.get('customer_type') || '개인'),
         car_id: /^demo-/.test(carId) ? '' : carId, car_name: carName(carId), memo: String(fd.get('memo') || ''),
         company: String(fd.get('company') || ''), elapsed_ms: Date.now() - pageLoadedAt, agree: true,
+        detail: { term: String(fd.get('term') || ''), deposit: String(fd.get('deposit') || ''), mileage: String(fd.get('mileage') || '') },
         source: visit.first.source || visit.sess.source, keyword: visit.first.keyword || visit.sess.keyword || '', landing: visit.first.landing || ''
       };
       var btn = $('button[type="submit"]', form);

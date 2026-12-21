@@ -82,6 +82,11 @@
         <div><button type="button" aria-pressed="true" data-type="개인">개인</button><button type="button" aria-pressed="false" data-type="개인사업자">개인사업자</button><button type="button" aria-pressed="false" data-type="법인">법인</button></div>
       </fieldset>
       <input type="hidden" name="customer_type" value="개인">
+      <fieldset class="conds wide"><legend>원하는 조건 <small>(선택)</small></legend><div>
+          <select name="term" aria-label="계약 기간"><option value="">계약 기간</option><option>36개월</option><option>48개월</option><option>60개월</option></select>
+          <select name="deposit" aria-label="선수금"><option value="">선수금</option><option>선수금 0%</option><option>선수금 10%</option><option>선수금 20%</option><option>선수금 30%</option></select>
+          <select name="mileage" aria-label="연 주행거리"><option value="">연 주행거리</option><option>연 1만km</option><option>연 2만km</option><option>연 3만km</option></select>
+        </div></fieldset>
       <label class="fld wide">문의 내용 (선택)<textarea name="memo" maxlength="200" placeholder="원하는 조건이나 궁금한 점을 적어주세요"></textarea></label>
       <label class="hp" aria-hidden="true">회사<input name="company" tabindex="-1" autocomplete="off"></label>
       <label class="agree wide"><input type="checkbox" name="agree" value="1" required><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label>

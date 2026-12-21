@@ -116,6 +116,11 @@
           <label class="fld">이름<input name="name" type="text" autocomplete="name" placeholder="홍길동" maxlength="20" required></label>
           <label class="fld">연락처<input name="phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="010-0000-0000" maxlength="13" required></label>
         </div>
+        <fieldset class="conds"><legend>원하는 조건 <small>(선택)</small></legend><div>
+          <select name="term" aria-label="계약 기간"><option value="">계약 기간</option><option>36개월</option><option>48개월</option><option>60개월</option></select>
+          <select name="deposit" aria-label="선수금"><option value="">선수금</option><option>선수금 0%</option><option>선수금 10%</option><option>선수금 20%</option><option>선수금 30%</option></select>
+          <select name="mileage" aria-label="연 주행거리"><option value="">연 주행거리</option><option>연 1만km</option><option>연 2만km</option><option>연 3만km</option></select>
+        </div></fieldset>
         <label class="hp" aria-hidden="true">회사<input name="company" tabindex="-1" autocomplete="off"></label>
         <label class="agree"><input type="checkbox" name="agree" value="1" required><span><a href="/privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label>
         <button class="btn btn-pt" type="submit">이 차로 무료 견적 받기</button>

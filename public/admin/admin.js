@@ -676,6 +676,7 @@ const KIND = { quote: ['상담', ''], self: ['셀프견적', 'k-self'], verify: 
 function leadDetail(l) {
   const d = l.detail || {};
   if (l.kind === 'self') return [d.term, d.deposit, d.mileage, d.monthly ? `월 ${won(d.monthly)}원` : ''].filter(Boolean).join(' · ');
+  if (!l.kind || l.kind === 'quote') return [d.term, d.deposit, d.mileage].filter(Boolean).join(' · ');
   return '';
 }
 state.leadPage = 1; state.leadPer = 20;

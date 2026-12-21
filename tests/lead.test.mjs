@@ -178,3 +178,14 @@ test('유입 경로(분석용)가 같이 저장되고, 017 전 DB면 그 칸만 
   assert.equal(db3.rows.length, 1); assert.equal('source' in db3.rows[0], false); assert.equal(db3.rows[0].sms_status, 'queued');
 });
 
+
+test('견적 신청: 고른 조건(선택)이 저장되고 문자에 들어감', async () => {
+  const { validate, buildSmsText } = await import('../netlify/lib/lead.mjs');
+  const v = validate({ name: '홍길동', phone: '010-1234-5678', agree: true, car_name: '기아 모닝', detail: { term: '60개월', deposit: '선수금 10%', mileage: '연 1만km' } });
+  assert.deepEqual(v.lead.detail, { term: '60개월', deposit: '선수금 10%', mileage: '연 1만km' });
+  const short = buildSmsText(v.lead, 'short');
+  assert.match(short, /60개월 선10% 1만km/); assert.ok([...short].reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1), 0) <= 90);
+  assert.match(buildSmsText(v.lead, 'long'), /조건: 60개월 · 선수금 10% · 연 1만km/);
+  const none = validate({ name: '홍길동', phone: '010-1234-5678', agree: true, detail: { term: '', deposit: '', mileage: '' } });
+  assert.deepEqual(none.lead.detail, {}); assert.doesNotMatch(buildSmsText(none.lead, 'long'), /조건/);
+});

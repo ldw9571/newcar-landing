@@ -416,7 +416,7 @@ function openEditor(c) {
   state.editing = c || null; state.pendingImage = null;
   carForm.reset(); carForm.classList.remove('hidden');
   $('#carFormTitle').textContent = c ? `차량 수정 · ${c.name}` : '차량 등록';
-  const v = c || { category: '국산', term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 2만km', badge: '특판', body_type: 'suv', visible: true };
+  const v = c || { category: '국산', term_text: '60개월', deposit_text: '선수금 10%', mileage_text: '연 1만km', badge: '특판', body_type: 'suv', visible: true };
   for (const k of ['brand', 'name', 'trim', 'category', 'monthly_price', 'term_text', 'deposit_text', 'mileage_text', 'badge', 'body_type']) if (carForm.elements[k]) carForm.elements[k].value = v[k] ?? '';
   carForm.elements.featured.checked = !!v.featured; carForm.elements.visible.checked = v.visible !== false;
   carForm.elements.instant.checked = !!v.instant; carForm.elements.stock.value = v.stock || '';
@@ -622,7 +622,7 @@ carForm.addEventListener('submit', async (e) => {
 /* ---------- 셀프 견적 조건표 ---------- */
 function ptRow(r = {}) {
   const d = document.createElement('div'); d.className = 'ptrow';
-  d.innerHTML = `<input list="ptTerms" placeholder="60개월" aria-label="계약 기간" value="${esc(r.term || '')}"><input list="ptDeps" placeholder="선수금 10%" aria-label="선수금·보증금" value="${esc(r.deposit || '')}"><input list="ptMiles" placeholder="연 2만km" aria-label="연 주행거리" value="${esc(r.mileage || '')}"><input inputmode="numeric" placeholder="월 납입금(원)" aria-label="월 납입금" value="${r.monthly ? won(r.monthly) : ''}"><button class="btn btn-sm btn-danger" type="button" aria-label="이 조건 빼기">✕</button>`;
+  d.innerHTML = `<input list="ptTerms" placeholder="60개월" aria-label="계약 기간" value="${esc(r.term || '')}"><input list="ptDeps" placeholder="선수금 10%" aria-label="선수금·보증금" value="${esc(r.deposit || '')}"><input list="ptMiles" placeholder="연 1만km" aria-label="연 주행거리" value="${esc(r.mileage || '')}"><input inputmode="numeric" placeholder="월 납입금(원)" aria-label="월 납입금" value="${r.monthly ? won(r.monthly) : ''}"><button class="btn btn-sm btn-danger" type="button" aria-label="이 조건 빼기">✕</button>`;
   $('button', d).addEventListener('click', () => d.remove());
   $('#ptbl').appendChild(d); return d;
 }
@@ -640,7 +640,7 @@ function readPt() {
 }
 $('#ptAdd').addEventListener('click', () => { const last = $$('#ptbl .ptrow').at(-1); const v = last ? $$('input', last).map((i) => i.value) : []; $('input:last-of-type', ptRow({ term: v[0], deposit: v[1], mileage: v[2] })).focus(); });
 $('#ptPaste').addEventListener('click', () => {
-  const txt = prompt('엑셀에서 4칸(기간 · 선수금 · 주행거리 · 월 납입금)을 줄째 복사해서 붙여넣으세요.\n예) 60개월\t선수금 10%\t연 2만km\t450000');
+  const txt = prompt('엑셀에서 4칸(기간 · 선수금 · 주행거리 · 월 납입금)을 줄째 복사해서 붙여넣으세요.\n예) 60개월\t선수금 10%\t연 1만km\t450000');
   if (!txt) return;
   let n = 0;
   txt.split(/\r?\n/).forEach((line) => {

@@ -245,3 +245,11 @@ test('nc_sync: 잠금된 SK 차는 금액·조건을 덮어쓰지 않고 재고�
   assert.equal('image_url' in b, false, '직접 고른 사진도 유지');
   assert.equal(c.monthly_price, 235800); assert.equal(c.term_text, '24개월'); assert.equal(c.deposit_text, '선수금 조건 상담');
 });
+
+test('ncRow: 홈서버가 계산한 조건(60개월·선수금 10%·연 1만km)이 오면 그대로 표시', async () => {
+  const { ncRow } = await import('../netlify/lib/used.mjs');
+  const r = ncRow({ prod_id: 'MP0000000685', model: '모닝', maker: '기아', monthly: 234700, term: 60, deposit_text: '선수금 10%', mileage_text: '연 1만km' });
+  assert.equal(r.monthly_price, 234700); assert.equal(r.term_text, '60개월'); assert.equal(r.deposit_text, '선수금 10%'); assert.equal(r.mileage_text, '연 1만km');
+  const d = ncRow({ prod_id: 'MP0000000685', model: '모닝', monthly: 150700, term: '48' });
+  assert.equal(d.deposit_text, '선수금 조건 상담'); assert.equal(d.mileage_text, '주행거리 상담');
+});

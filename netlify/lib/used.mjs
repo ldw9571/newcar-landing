@@ -74,7 +74,7 @@ export function ncRow(x) {
     sk_prod_id: prod, source: 'skdirect', sk_model_id: clean(x.model_id, 30) || null, sk_fast: fast,
     brand: maker, name, trim: [clean(x.grade, 40), fuel].filter(Boolean).join(' · ').slice(0, 60),
     category: /전기/.test(fuel) ? '전기' : DOMESTIC.test(maker) ? '국산' : '수입',
-    monthly_price: monthly, term_text: `${term}개월`, deposit_text: '선수금 조건 상담', mileage_text: '주행거리 상담',
+    monthly_price: monthly, term_text: `${term}개월`, deposit_text: clean(x.deposit_text, 20) || '선수금 조건 상담', mileage_text: clean(x.mileage_text, 20) || '주행거리 상담',
     badge: fast ? '즉시출고' : '', body_type: SEDAN.test(name) ? 'sedan' : 'suv',
     image_url: skImg(x.image),
     sk_info: skInfo(x.info, prod),

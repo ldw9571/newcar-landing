@@ -58,6 +58,9 @@ export function skInfo(i, prod) {
   return out;
 }
 
+// 잠금된 SK 차에서 홈서버가 덮어쓰지 않는 칸 (관리자 화면에서 고칠 수 있는 칸)
+export const LOCK_FIELDS = ['brand', 'name', 'trim', 'category', 'monthly_price', 'term_text', 'deposit_text', 'mileage_text', 'badge', 'body_type'];
+
 export function ncRow(x) {
   const prod = clean(x?.prod_id, 30);
   if (!/^[A-Z0-9]{6,30}$/.test(prod)) return null;
@@ -71,7 +74,7 @@ export function ncRow(x) {
     sk_prod_id: prod, source: 'skdirect', sk_model_id: clean(x.model_id, 30) || null, sk_fast: fast,
     brand: maker, name, trim: [clean(x.grade, 40), fuel].filter(Boolean).join(' · ').slice(0, 60),
     category: /전기/.test(fuel) ? '전기' : DOMESTIC.test(maker) ? '국산' : '수입',
-    monthly_price: monthly, term_text: `${term}개월`, deposit_text: '보증금 상담', mileage_text: '주행거리 상담',
+    monthly_price: monthly, term_text: `${term}개월`, deposit_text: '선수금 조건 상담', mileage_text: '주행거리 상담',
     badge: fast ? '즉시출고' : '', body_type: SEDAN.test(name) ? 'sedan' : 'suv',
     image_url: skImg(x.image),
     sk_info: skInfo(x.info, prod),
@@ -123,17 +126,21 @@ export async function handleUsedSync(body, token, deps) {
     const had = new Set(before.filter((c) => c.visible).map((c) => c.sk_prod_id));
     const known = new Set(before.map((c) => c.sk_prod_id));
     const custom = new Set(before.filter((c) => c.image_custom).map((c) => c.sk_prod_id));
+    // 관리자가 금액·조건을 직접 고친 차(잠금)는 그 칸들을 SK 값으로 덮어쓰지 않음 (재고·노출·사진 후보는 계속 맞춤)
+    const locked = new Set(before.filter((c) => c.sk_locked).map((c) => c.sk_prod_id));
     // 새 차는 목록 맨 뒤에, 이미 있는 차는 관리자가 정한 순서(sort)를 건드리지 않음
     const stamp = (r) => { const { sort, ...rest } = r; return known.has(r.sk_prod_id) ? { ...rest, updated_at: now } : { ...rest, sort: 10000, updated_at: now }; };
     // 직접 올린 사진이 있는 차는 사진만 빼고 맞춤
-    const plain = seen.filter((r) => !custom.has(r.sk_prod_id)).map(stamp);
-    const mine = seen.filter((r) => custom.has(r.sk_prod_id)).map((r) => { const { image_url, ...rest } = r; return stamp(rest); });
-    // 한 번에 보내는 줄은 칸 구성이 같아야 해서(sort 있음/없음) 나눠서 보냄
-    for (const group of [plain, mine]) {
-      const fresh = group.filter((r) => 'sort' in r), old = group.filter((r) => !('sort' in r));
-      if (fresh.length) await deps.db.upsertNc(fresh);
-      if (old.length) await deps.db.upsertNc(old);
-    }
+    const shaped = seen.map((r) => {
+      let x = r;
+      if (custom.has(r.sk_prod_id)) { const { image_url, ...rest } = x; x = rest; }
+      if (locked.has(r.sk_prod_id)) x = Object.fromEntries(Object.entries(x).filter(([k]) => !LOCK_FIELDS.includes(k)));
+      return stamp(x);
+    });
+    // 한 번에 보내는 줄은 칸 구성이 같아야 해서 칸 구성별로 나눠서 보냄
+    const groups = new Map();
+    for (const r of shaped) { const k = Object.keys(r).sort().join(','); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+    for (const g of groups.values()) await deps.db.upsertNc(g);
     const ids = new Set(seen.map((r) => r.sk_prod_id));
     const gone = before.filter((c) => c.visible && !ids.has(c.sk_prod_id)).map((c) => c.sk_prod_id);
     // 갑자기 절반 넘게 사라지면 SK 쪽 문제일 수 있어 내리지 않음
@@ -156,6 +163,7 @@ export async function handleUsedSync(body, token, deps) {
       added: seen.filter((r) => !known.has(r.sk_prod_id)).length,
       shown: seen.filter((r) => known.has(r.sk_prod_id) && !had.has(r.sk_prod_id)).length,
       updated: seen.filter((r) => had.has(r.sk_prod_id)).length, hidden: partial ? 0 : gone.length, held: partial ? gone.length : 0,
+      locked: seen.filter((r) => locked.has(r.sk_prod_id)).length,
       no_photo: seen.filter((r) => !r.image_url && !custom.has(r.sk_prod_id)).length } };
   }
 

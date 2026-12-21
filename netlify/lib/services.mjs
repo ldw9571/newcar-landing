@@ -87,8 +87,11 @@ export function supabaseDb(url, serviceKey, fetchImpl = fetch) {
     },
     async listNc() {
       let r;
-      try { r = await req('cars?select=sk_prod_id,visible,image_custom,image_url,deleted_at&sk_prod_id=not.is.null&limit=2000'); }
-      catch { r = await req('cars?select=sk_prod_id,visible,image_custom,image_url&sk_prod_id=not.is.null&limit=2000'); } // 025 전 DB
+      try { r = await req('cars?select=sk_prod_id,visible,image_custom,image_url,deleted_at,sk_locked&sk_prod_id=not.is.null&limit=2000'); }
+      catch {
+        try { r = await req('cars?select=sk_prod_id,visible,image_custom,image_url,deleted_at&sk_prod_id=not.is.null&limit=2000'); } // 027 전 DB
+        catch { r = await req('cars?select=sk_prod_id,visible,image_custom,image_url&sk_prod_id=not.is.null&limit=2000'); } // 025 전 DB
+      }
       return r.json();
     },
     async upsertNc(rows) {

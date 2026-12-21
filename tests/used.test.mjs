@@ -225,3 +225,23 @@ test('nc_sync: SK 연동 점검 숫자 저장', async () => {
   assert.equal(rep.sk_total, 3); assert.equal(rep.shown, 2); assert.equal(rep.admin_deleted, 1); assert.equal(rep.added, 1); assert.equal(rep.missing, 0);
   assert.equal(rep.no_photo, 2); // SK 목록에 사진이 없어서 두 대 다 사진 없음
 });
+
+test('nc_sync: 잠금된 SK 차는 금액·조건을 덮어쓰지 않고 재고·노출만 맞춤', async () => {
+  const { handleUsedSync, LOCK_FIELDS } = await import('../netlify/lib/used.mjs');
+  const T = 'tk-0123456789abcdef';
+  const before = [
+    { sk_prod_id: 'MP0000000001', visible: true, sk_locked: true },
+    { sk_prod_id: 'MP0000000002', visible: true, sk_locked: true, image_custom: true },
+    { sk_prod_id: 'MP0000000003', visible: true, sk_locked: false }];
+  const ups = [];
+  const deps = { token: T, now: () => 0, db: { listNc: async () => before, upsertNc: async (r) => ups.push(r), hideNc: async () => {} } };
+  const it = (id) => ({ prod_id: id, maker: '기아', model: '모닝', grade: '트렌디', fuel: '휘발유', monthly: 235800, term: '24', stock: 2, fast: true, image: 'https://file.carisyou.com/x.png' });
+  const out = await handleUsedSync({ action: 'nc_sync', items: [it('MP0000000001'), it('MP0000000002'), it('MP0000000003')] }, T, deps);
+  assert.equal(out.body.locked, 2);
+  for (const g of ups) { const k = Object.keys(g[0]).sort().join(); for (const r of g) assert.equal(Object.keys(r).sort().join(), k, '한 번에 보내는 줄은 칸 구성이 같음'); }
+  const flat = ups.flat(), a = flat.find((r) => r.sk_prod_id === 'MP0000000001'), b = flat.find((r) => r.sk_prod_id === 'MP0000000002'), c = flat.find((r) => r.sk_prod_id === 'MP0000000003');
+  for (const k of LOCK_FIELDS) { assert.equal(k in a, false, `잠금 차 ${k} 안 덮어씀`); assert.equal(k in b, false); }
+  assert.equal(a.stock, 2); assert.equal(a.instant, true); assert.equal(a.visible, true); assert.equal(a.image_url, 'https://file.carisyou.com/x.png');
+  assert.equal('image_url' in b, false, '직접 고른 사진도 유지');
+  assert.equal(c.monthly_price, 235800); assert.equal(c.term_text, '24개월'); assert.equal(c.deposit_text, '선수금 조건 상담');
+});

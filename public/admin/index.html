@@ -64,6 +64,10 @@
         </div>
         <form class="panel editor hidden" id="carForm">
           <h2 id="carFormTitle">차량 등록</h2>
+          <div class="sk-lock hidden" id="skLock">
+            <label class="chk"><input type="checkbox" name="sk_locked"><span><b>🔒 금액·조건 잠금</b><br><small>SK 자동 갱신(6시간마다) 때 금액·조건·이름을 덮어쓰지 않아요</small></span></label>
+            <small class="muted">금액이나 조건을 고쳐서 저장하면 자동으로 잠겨요. 잠금을 풀고 저장하면 다음 갱신 때 SK 금액으로 돌아가요. 재고·노출·사진 후보는 잠가도 계속 SK에 맞춰요.</small>
+          </div>
           <div class="grid2">
             <label class="fld">브랜드<input name="brand" placeholder="KIA" maxlength="20"></label>
             <label class="fld">차량명 *<input name="name" required placeholder="쏘렌토 하이브리드" maxlength="40"></label>

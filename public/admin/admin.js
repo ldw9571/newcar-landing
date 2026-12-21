@@ -293,10 +293,10 @@ function renderCars() {
       <td><input type="checkbox" data-sel="${esc(c.id)}" ${state.carSel.has(c.id) ? 'checked' : ''} aria-label="${esc(c.name)} 선택"></td>
       <td style="white-space:nowrap"><span class="drag" data-drag="${esc(c.id)}" title="꾹 누른 채로 끌어서 순서 바꾸기" aria-hidden="true">⠿</span> ${canMove ? `<button class="btn btn-sm" type="button" data-up="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn btn-sm" type="button" data-down="${i}" aria-label="아래로" ${i === state.cars.length - 1 ? 'disabled' : ''}>↓</button>` : ''}</td>
       <td>${c.image_url ? `<img class="thumb" src="${esc(c.image_url)}" alt="">` : `<span class="thumb${noPhoto(c) ? ' thumb-miss' : ''}" style="display:flex;align-items:center;justify-content:center;font-size:11px">사진 없음</span>`}</td>
-      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}${c.image_custom ? ' <span class="pill p-ok">내 사진</span>' : ''}<br><small class="muted">${esc(c.source === 'skdirect' ? c.trim : [c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small>${whoLine(c)}</td>
+      <td><b style="white-space:nowrap">${esc(c.brand)} ${esc(c.name)}</b>${c.featured ? ' <span class="pill p-gray">메인 배너</span>' : ''}${c.image_custom ? ' <span class="pill p-ok">내 사진</span>' : ''}${c.sk_locked ? ' <span class="pill p-skip" title="SK 자동 갱신 때 금액·조건을 덮어쓰지 않아요">🔒 잠금</span>' : ''}<br><small class="muted">${esc(c.source === 'skdirect' ? c.trim : [c.deposit_text, c.term_text, c.mileage_text].filter(Boolean).join(' · '))}</small>${whoLine(c)}</td>
       <td>${esc(c.category)}</td>
       <td class="price">월 ${won(c.monthly_price)}원</td>
-      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}${c.source === 'skdirect' ? `<br><small class="muted" title="홈서버가 6시간마다 SK 다이렉트 빠른배송 목록으로 맞춰요. 가격·이름은 다음 갱신 때 SK 내용으로 돌아가고, 직접 고른 사진은 그대로 남아요">SK 연동 · 자동 갱신</small>` : ''}</td>
+      <td>${c.badge ? `<span class="pill p-skip">${esc(c.badge)}</span>` : '-'}${c.instant ? `<br><span class="pill p-bad" style="margin-top:4px">즉시출고${c.stock ? ' ' + c.stock + '대' : ''}</span>` : ''}${c.price_table?.length ? `<br><small class="muted">조건표 ${c.price_table.length}줄</small>` : ''}${c.source === 'skdirect' ? `<br><small class="muted" title="${c.sk_locked ? '잠금: 금액·조건은 직접 고친 값 그대로, 재고·노출만 6시간마다 SK에 맞춰요' : '홈서버가 6시간마다 SK 목록으로 맞춰요. 금액·조건을 고쳐서 저장하면 잠겨서 그대로 남아요'}">${c.sk_locked ? 'SK 연동 · 금액 잠금' : 'SK 연동 · 자동 갱신'}</small>` : ''}</td>
       <td><button class="sw" type="button" role="switch" aria-checked="${c.visible}" aria-label="${esc(c.name)} 홈페이지 노출" data-vis="${esc(c.id)}"></button></td>
       <td><div style="display:flex;flex-direction:column;gap:6px"><button class="btn btn-sm${noPhoto(c) ? ' btn-accent' : ''}" type="button" data-edit="${esc(c.id)}">${noPhoto(c) ? '사진 넣기' : '수정'}</button> <button class="btn btn-sm btn-danger" type="button" data-del="${esc(c.id)}">삭제</button></div></td>
     </tr>`).join('');
@@ -425,6 +425,8 @@ function openEditor(c) {
   state.pickedImage = null;
   const sk = c && c.source === 'skdirect';
   $('#skPhoto').classList.toggle('hidden', !sk);
+  $('#skLock').classList.toggle('hidden', !sk);
+  carForm.elements.sk_locked.checked = !!(sk && c.sk_locked);
   if (sk) {
     const cands = (c.sk_info?.images || []);
     $('#skCands').innerHTML = cands.length ? '<small class="muted">SK 사진 후보 (눌러서 고르기)</small><div>' + cands.map((u, i) => `<button type="button" class="sk-cand" data-cand="${i}" aria-label="후보 사진 ${i + 1}"><img src="${esc(u)}" alt="" onerror="this.parentNode.classList.add('bad')"></button>`).join('') + '</div>' : '<small class="muted">SK가 준 사진 후보가 없어요. 아래에서 직접 올려 주세요.</small>';
@@ -601,6 +603,11 @@ carForm.addEventListener('submit', async (e) => {
     };
     if (state.pendingImage) row.image_url = await api.upload(state.pendingImage);
     if (state.editing?.source === 'skdirect') {
+      // 금액·조건을 고치면 자동으로 잠금 (다음 SK 갱신 때 덮어쓰지 않게). 체크를 직접 풀었으면 그대로 풂
+      const ed = state.editing, wasLocked = !!ed.sk_locked;
+      const changed = ['brand', 'name', 'trim', 'category', 'monthly_price', 'term_text', 'deposit_text', 'mileage_text', 'badge', 'body_type']
+        .some((k) => String(row[k] ?? '') !== String(ed[k] ?? ''));
+      row.sk_locked = f.sk_locked.checked || (!wasLocked && changed);
       if (state.pendingImage) row.image_custom = true;
       else if (state.pickedImage) { row.image_url = state.pickedImage; row.image_custom = true; }
     }

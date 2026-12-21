@@ -50,7 +50,7 @@
 
     <!-- 차량 관리 -->
     <section data-section="cars">
-      <div class="head"><div><h1>신차 관리</h1><p>여기서 등록한 차량이 홈페이지 "신차 장기렌트"·"즉시출고"·"셀프 견적"에 바로 나옵니다.</p></div><button class="btn btn-accent" type="button" id="newCar">＋ 차량 등록</button></div>
+      <div class="head"><div><h1>신차 관리</h1><p>여기서 등록한 차량이 홈페이지 "신차 장기렌트"·"즉시출고"에 바로 나옵니다.</p></div><button class="btn btn-accent" type="button" id="newCar">＋ 차량 등록</button></div>
       <div class="panel sync-rep hidden" id="skRep"></div>
       <div class="cars-layout">
         <div class="panel tbl-wrap">
@@ -84,7 +84,7 @@
             <label class="chk" style="align-self:end"><input type="checkbox" name="instant">즉시출고 차량 <small class="muted">(즉시출고 페이지에 나와요)</small></label>
             <label class="fld">즉시출고 대수 <small>0이면 숫자 없이 표시</small><input name="stock" type="number" min="0" max="999" inputmode="numeric" placeholder="0"></label>
           </div>
-          <div class="fld">셀프 견적 조건표 <small>조건별 월 납입금. 비워 두면 위 대표 조건 하나만 보여요</small>
+          <div class="fld hidden" id="ptBox">셀프 견적 조건표 <small>조건별 월 납입금. 비워 두면 위 대표 조건 하나만 보여요</small>
             <div class="ptbl" id="ptbl"></div>
             <datalist id="ptTerms"><option value="36개월"><option value="48개월"><option value="60개월"></datalist>
             <datalist id="ptDeps"><option value="선수금 0%"><option value="선수금 10%"><option value="선수금 20%"><option value="선수금 30%"><option value="보증금 30%"></datalist>

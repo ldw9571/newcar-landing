@@ -10,9 +10,9 @@ read = lambda p: open(P(p), encoding='utf-8').read()
 SITE_URL = 'https://newcar-landing.netlify.app'
 
 NAV = [('cars', '/cars.html', '신차 장기렌트'), ('instant', '/instant.html', '즉시출고'), ('used', '/used.html', '중고렌트'),
-       ('self', '/self-quote.html', '셀프 견적'), ('verify', '/verify.html', '견적 검증')]
+       ('verify', '/verify.html', '견적 검증')]  # 셀프 견적은 2026-12-21 뺌 (브랜치 keep/self-quote)
 OUT = {'index': 'index.html', 'cars': 'cars.html', 'instant': 'instant.html', 'used': 'used.html', 'used-car': 'used-car.html', 'car': 'car.html',
-       'self-quote': 'self-quote.html', 'verify': 'verify.html', 'apply': 'apply.html'}
+       'verify': 'verify.html', 'apply': 'apply.html'}
 
 head, header, footer, modal, apply = (read(f'src/partials/{n}.html') for n in ('head', 'header', 'footer', 'car-modal', 'apply'))
 

@@ -16,6 +16,11 @@
   status = 200
 
 [[redirects]]
+  from = "/self-quote.html"
+  to = "/apply.html"
+  status = 301
+
+[[redirects]]
   from = "/admin"
   to = "/admin/index.html"
   status = 200

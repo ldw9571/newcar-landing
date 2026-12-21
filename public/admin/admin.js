@@ -599,7 +599,7 @@ carForm.addEventListener('submit', async (e) => {
       monthly_price: price, term_text: f.term_text.value.trim(), deposit_text: f.deposit_text.value.trim(), mileage_text: f.mileage_text.value.trim(),
       badge: f.badge.value.trim(), body_type: f.body_type.value, featured: f.featured.checked, visible: f.visible.checked,
       sort: state.editing?.sort ?? ((state.cars.at(-1)?.sort || 0) + 10), image_url: state.editing?.image_url ?? null,
-      instant: f.instant.checked, stock: Math.max(0, Math.min(999, Number(f.stock.value) || 0)), price_table: readPt()
+      instant: f.instant.checked, stock: Math.max(0, Math.min(999, Number(f.stock.value) || 0))
     };
     if (state.pendingImage) row.image_url = await api.upload(state.pendingImage);
     if (state.editing?.source === 'skdirect') {
@@ -611,7 +611,6 @@ carForm.addEventListener('submit', async (e) => {
       if (state.pendingImage) row.image_custom = true;
       else if (state.pickedImage) { row.image_url = state.pickedImage; row.image_custom = true; }
     }
-    if (row.price_table === null) { btn.disabled = false; return; }
     const saved = await api.saveCar(row);
     carForm.classList.add('hidden'); toast('저장했습니다. 홈페이지에 바로 반영돼요'); await loadCars();
   } catch (err) { toast('저장 실패: ' + err.message); }

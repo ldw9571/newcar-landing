@@ -545,15 +545,3 @@ input, select, textarea, button { font-family: inherit; }
 /* 메인: 견적 신청 폼을 배너 바로 아래에 (간격 좁게) */
 .top + #apply { padding-top: 24px; }
 .top + #apply + .wrap { margin-top: 24px; }
-/* skw: 견적 신청 박스를 오른쪽 카드처럼 빨강→주황으로 (흰 글씨) */
-[data-theme="skw"] .apply {
-  --bn: linear-gradient(118deg,#EA002C 0%,#EF2A24 45%,#F47725 100%); --bntx:#fff; --bnmu:#FFE6DA;
-  --bnline: rgba(255,255,255,.45); --bnglass: rgba(255,255,255,.14); --bnsel:#C9001F;
-  --g1:#fff; --g1t:#FFE3CF; --chip: rgba(255,255,255,.2); --chipline: rgba(255,255,255,.55);
-  border: 0; box-shadow: 0 20px 44px rgba(234,0,44,.22);
-}
-[data-theme="skw"] .apply .btn-pt { background:#fff; color:#EA002C; box-shadow:0 10px 24px rgba(0,0,0,.18); }
-[data-theme="skw"] .apply .dealer { background: rgba(255,255,255,.16); color:#fff; border-color: rgba(255,255,255,.45); }
-[data-theme="skw"] .apply .dealer i { background:#fff; color:#EA002C; }
-[data-theme="skw"] .apply .agree a { color:#fff; }
-[data-theme="skw"] .apply .glow path { stroke: rgba(255,255,255,.35); }
